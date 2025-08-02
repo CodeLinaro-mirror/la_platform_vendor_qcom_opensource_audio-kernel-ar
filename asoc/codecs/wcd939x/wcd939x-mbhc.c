@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2018-2019, The Linux Foundation. All rights reserved.
- * Copyright (c) 2022-2024, Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 #include <linux/module.h>
 #include <linux/init.h>
@@ -24,6 +24,7 @@
 #include <linux/kobject.h>
 #include "wcd939x-registers.h"
 #include "internal.h"
+#include <linux/version.h>
 #if IS_ENABLED(CONFIG_QCOM_WCD_USBSS_I2C)
 #include <linux/soc/qcom/wcd939x-i2c.h>
 #endif
@@ -517,7 +518,11 @@ ramp_down:
 			break;
 		wcd939x_mbhc->rdown_prev_iter = val;
 	}
+#if (KERNEL_VERSION(6, 15, 0) > LINUX_VERSION_CODE)
 	del_timer(&wcd939x_mbhc->rdown_timer);
+#else
+	timer_delete(&wcd939x_mbhc->rdown_timer);
+#endif
 }
 
 static void wcd939x_mbhc_zdet_ramp(struct snd_soc_component *component,
@@ -2350,7 +2355,11 @@ int wcd939x_mbhc_init(struct wcd939x_mbhc **mbhc,
 	return 0;
 err:
 	if (wcd939x_mbhc)
+#if (KERNEL_VERSION(6, 15, 0) > LINUX_VERSION_CODE)
 		del_timer(&wcd939x_mbhc->rdown_timer);
+#else
+		timer_delete(&wcd939x_mbhc->rdown_timer);
+#endif
 	devm_kfree(component->dev, wcd939x_mbhc);
 	return ret;
 }
@@ -2378,7 +2387,11 @@ void wcd939x_mbhc_deinit(struct snd_soc_component *component)
 
 	wcd939x_mbhc = wcd939x->mbhc;
 	if (wcd939x_mbhc) {
+#if (KERNEL_VERSION(6, 15, 0) > LINUX_VERSION_CODE)
 		del_timer(&wcd939x_mbhc->rdown_timer);
+#else
+		timer_delete(&wcd939x_mbhc->rdown_timer);
+#endif
 		wcd_mbhc_deinit(&wcd939x_mbhc->wcd_mbhc);
 		devm_kfree(component->dev, wcd939x_mbhc);
 	}
