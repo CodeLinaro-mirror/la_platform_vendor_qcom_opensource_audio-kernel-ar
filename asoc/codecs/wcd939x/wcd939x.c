@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2018-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2022-2025, Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
 #include <linux/module.h>
@@ -43,6 +43,7 @@
 #define WCD939X_VARIANT_ENTRY_SIZE 32
 
 #define WCD939X_VERSION_ENTRY_SIZE 32
+#define WCD939X_ECID_ENTRY_SIZE 36
 
 #define ADC_MODE_VAL_HIFI     0x01
 #define ADC_MODE_VAL_LO_HIF   0x02
@@ -271,7 +272,8 @@ static int wcd939x_hph_xtalk_put(struct snd_kcontrol *kcontrol,
 
 	int value = ucontrol->value.integer.value[0];
 
-	if (value < WCD939X_HPH_MAX && value >= 0)
+	if (value < WCD939X_HPH_MAX && value >= 0 && xtalk < WCD939X_HPH_MAX &&
+			xtalk >= 0)
 		wcd939x->xtalk_enabled[xtalk] = value;
 	else {
 		dev_err(component->dev, "%s: Invalid xtalk value = %d\n", __func__, value);
@@ -294,6 +296,11 @@ static int wcd939x_hph_xtalk_get(struct snd_kcontrol *kcontrol,
 
 	int xtalk = ((struct soc_mixer_control *)
 			kcontrol->private_value)->shift;
+
+	if (xtalk >= WCD939X_HPH_MAX || xtalk < 0) {
+		dev_err(component->dev, "%s: Invalid xtalk value = %d\n", __func__, xtalk);
+		return -EINVAL;
+	}
 
 	ucontrol->value.integer.value[0] = wcd939x->xtalk_enabled[xtalk];
 
@@ -994,13 +1001,17 @@ static int wcd939x_config_compander(struct snd_soc_component *component,
 	if (!wcd939x->hph_pcm_enabled)
 		return 0;
 
-	dev_dbg(component->dev, "%s compander_index = %d\n", __func__, compander_indx);
+	dev_dbg(component->dev, "%s compander_enabled[%d]: %d\n", __func__,
+			compander_indx, wcd939x->compander_enabled[compander_indx]);
 
 	if (!wcd939x->compander_enabled[compander_indx]) {
-		if (SND_SOC_DAPM_EVENT_ON(event))
-			gain_source_sel = 0x01;
-		else
-			gain_source_sel = 0x00;
+		gain_source_sel = 0x01;
+
+		/* gain setting to mixer control value (typically 0db) */
+		snd_soc_component_update_bits(component, WCD939X_PA_GAIN_CTL_L, 0x1F,
+				(snd_soc_component_read(component, WCD939X_PA_GAIN_CTL_L) & 0x1F));
+		snd_soc_component_update_bits(component, WCD939X_PA_GAIN_CTL_R, 0x1F,
+				(snd_soc_component_read(component, WCD939X_PA_GAIN_CTL_R) & 0x1F));
 
 		if (compander_indx == WCD939X_HPHL) {
 			snd_soc_component_update_bits(component,
@@ -1011,6 +1022,16 @@ static int wcd939x_config_compander(struct snd_soc_component *component,
 		}
 		wcd939x_config_2Vpk_mode(component, wcd939x, SET_HPH_GAIN_2VPK);
 		return 0;
+	}
+
+	if (wcd939x->compander_enabled[compander_indx]) {
+		if (compander_indx == WCD939X_HPHL) {
+			snd_soc_component_update_bits(component,
+				REG_FIELD_VALUE(L_EN, GAIN_SOURCE_SEL, 0)); /* AUTO */
+		} else if (compander_indx == WCD939X_HPHR) {
+			snd_soc_component_update_bits(component,
+				REG_FIELD_VALUE(R_EN, GAIN_SOURCE_SEL, 0));
+		}
 	}
 
 	if (compander_indx == WCD939X_HPHL)
@@ -1043,16 +1064,23 @@ static int wcd939x_config_compander(struct snd_soc_component *component,
 				WCD939X_CDC_COMP_CTL_0, comp_en_mask_val, comp_en_mask_val);
 
 	} else if (SND_SOC_DAPM_EVENT_OFF(event)) {
-			snd_soc_component_update_bits(component,
-				WCD939X_CDC_COMP_CTL_0, comp_en_mask_val, 0x00);
-			snd_soc_component_update_bits(component,
-				comp_ctl0_reg , 0x01, 0x00);
-			if (compander_indx == WCD939X_HPHL)
-				snd_soc_component_update_bits(component,
-						REG_FIELD_VALUE(L_EN, GAIN_SOURCE_SEL, 0x0));
-			if (compander_indx == WCD939X_HPHR)
-				snd_soc_component_update_bits(component,
-						REG_FIELD_VALUE(R_EN, GAIN_SOURCE_SEL, 0x0));
+		/* disable both companders whichever(L/R) power down comes first */
+		snd_soc_component_update_bits(component,
+				WCD939X_CDC_COMP_CTL_0, 0x03, 0x00);
+
+		/* gain setting to 0db */
+		snd_soc_component_update_bits(component, WCD939X_PA_GAIN_CTL_L,
+				0x1F, 0x04);
+		snd_soc_component_update_bits(component, WCD939X_PA_GAIN_CTL_R,
+				0x1F, 0x04);
+
+		/* set gain source selection to REGISTER */
+		snd_soc_component_update_bits(component,
+				REG_FIELD_VALUE(L_EN, GAIN_SOURCE_SEL, 0x1)); /* REGISTER */
+		snd_soc_component_update_bits(component,
+				REG_FIELD_VALUE(R_EN, GAIN_SOURCE_SEL, 0x1)); /* REGISTER */
+
+		snd_soc_component_update_bits(component, comp_ctl0_reg, 0x03, 0x02);
 	}
 
 	return 0;
@@ -4401,6 +4429,36 @@ static struct snd_info_entry_ops wcd939x_variant_ops = {
 	.read = wcd939x_variant_read,
 };
 
+static ssize_t wcd939x_ecid_read(struct snd_info_entry *entry,
+				    void *file_private_data,
+				    struct file *file,
+				    char __user *buf, size_t count,
+				    loff_t pos)
+{
+	struct wcd939x_priv *priv;
+	char buffer[WCD939X_ECID_ENTRY_SIZE];
+	int len = 0;
+	u8 *reg_value;
+
+	priv = (struct wcd939x_priv *) entry->private_data;
+	if (!priv) {
+		pr_err_ratelimited("%s: wcd939x priv is null\n", __func__);
+		return -EINVAL;
+	}
+
+	reg_value = &priv->ecid_val[0];
+	len = scnprintf(buffer, sizeof(buffer), "0x%016llx%016llx",
+			cpu_to_be64(*(u64 *)reg_value), cpu_to_be64(*(u64 *)(reg_value + 8)));
+
+	if (len <= 0)
+		return -EINVAL;
+	return simple_read_from_buffer(buf, count, &pos, buffer, len);
+}
+
+static struct snd_info_entry_ops wcd939x_ecid_ops = {
+	.read = wcd939x_ecid_read,
+};
+
 /*
  * wcd939x_get_codec_variant
  * @component: component instance
@@ -4440,6 +4498,7 @@ int wcd939x_info_create_codec_entry(struct snd_info_entry *codec_root,
 {
 	struct snd_info_entry *version_entry;
 	struct snd_info_entry *variant_entry;
+	struct snd_info_entry *ecid_entry;
 	struct wcd939x_priv *priv;
 	struct snd_soc_card *card;
 
@@ -4512,6 +4571,28 @@ int wcd939x_info_create_codec_entry(struct snd_info_entry *codec_root,
 	}
 	priv->variant_entry = variant_entry;
 
+	ecid_entry = snd_info_create_card_entry(card->snd_card, "ecid", priv->entry);
+	if (!ecid_entry) {
+		dev_dbg(component->dev, "%s: failed to create wcd939x ecid entry\n",
+			__func__);
+		snd_info_free_entry(variant_entry);
+		snd_info_free_entry(version_entry);
+		snd_info_free_entry(priv->entry);
+		return -ENOMEM;
+	}
+	ecid_entry->private_data = priv;
+	ecid_entry->size = WCD939X_ECID_ENTRY_SIZE;
+	ecid_entry->content = SNDRV_INFO_CONTENT_DATA;
+	ecid_entry->c.ops = &wcd939x_ecid_ops;
+
+	if (snd_info_register(ecid_entry) < 0) {
+		snd_info_free_entry(ecid_entry);
+		snd_info_free_entry(variant_entry);
+		snd_info_free_entry(version_entry);
+		snd_info_free_entry(priv->entry);
+		return -ENOMEM;
+	}
+	priv->ecid_entry = ecid_entry;
 	return 0;
 }
 EXPORT_SYMBOL(wcd939x_info_create_codec_entry);
@@ -4632,6 +4713,7 @@ static int wcd939x_soc_codec_probe(struct snd_soc_component *component)
 	struct snd_soc_dapm_context *dapm =
 			snd_soc_component_get_dapm(component);
 	int ret = -EINVAL;
+	u32 val;
 
 	dev_info(component->dev, "%s()\n", __func__);
 	wcd939x = snd_soc_component_get_drvdata(component);
@@ -4661,6 +4743,13 @@ static int wcd939x_soc_codec_probe(struct snd_soc_component *component)
 
 	/*Harmonium contains only one variant i.e wcd9395*/
 	wcd939x->variant = WCD9395;
+
+	/* read ecid data */
+	for (int i = 0; i < WCD939X_ECID_REGS; ++i) {
+		ret = regmap_read(wcd939x->regmap, WCD939X_EFUSE_REG_1 + i, &val);
+		if (ret == 0)
+			wcd939x->ecid_val[i] = val;
+	}
 
 	/* Check device tree to see if 2Vpk flag is enabled, this value should not be changed */
 	wcd939x->in_2Vpk_mode = of_find_property(wcd939x->dev->of_node,

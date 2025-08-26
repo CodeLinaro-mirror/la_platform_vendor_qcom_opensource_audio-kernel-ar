@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2015-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2022-2025 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
 #include <linux/irq.h>
@@ -101,6 +101,10 @@
 #define SAMPLING_RATE_384KHZ  384000
 
 #define SWR_BASECLK_VAL_1_FOR_19P2MHZ  (0x1)
+#define SWRS_DEVID_COMBINE(cls_id, addr_id)	\
+			(((long)(cls_id) << 32) | (addr_id))
+#define WCD9378_TX_DEVID (0x1001170223)
+#define WCD9378_RX_DEVID (0x1001170224)
 
 /* pm runtime auto suspend timer in msecs */
 static int auto_suspend_timer = 500;
@@ -1930,17 +1934,21 @@ static void swrm_apply_port_config(struct swr_master *master)
 /* also, if the device enumerates on the bus when active bank is 1, issue bank switch */
 static void swrm_initialize_clk_base_scale(struct swr_mstr_ctrl *swrm, u8 dev_num)
 {
-	int clk_scale, n_row, n_col;
-	int cls_id;
-	int frame_shape;
-	u8 active_bank;
+	int clk_scale = 0, n_row = 0, n_col = 0;
+	int cls_id = 0, addr_id = 0;
+	long dev_id = 0;
+	int frame_shape = 0;
+	u8 active_bank = 0;
 
 	if (dev_num == 0)
 		return;
 
 	cls_id = swr_master_read(swrm, SWRM_ENUMERATOR_SLAVE_DEV_ID_2(dev_num));
-	if (cls_id & 0xFF00) {
+	addr_id = swr_master_read(swrm, SWRM_ENUMERATOR_SLAVE_DEV_ID_1(dev_num));
+	dev_id = SWRS_DEVID_COMBINE(cls_id, addr_id);
 
+	if ((cls_id & 0xFF00) ||
+		(dev_id == WCD9378_TX_DEVID || dev_id == WCD9378_RX_DEVID)) {
 		active_bank = get_active_bank_num(swrm);
 		if (active_bank != 0) {
 			frame_shape = swr_master_read(swrm, SWRM_MCP_FRAME_CTRL_BANK(active_bank));
@@ -1970,6 +1978,11 @@ static int swrm_update_clk_base_and_scale(struct swr_master *master, u8 inactive
 	struct swr_mstr_ctrl *swrm = swr_get_ctrl_data(master);
 	u32 status = 0, val;
 	int clk_scale = 1; /* DIV2 */
+
+	if (!swrm) {
+		pr_err_ratelimited("%s: swrm is null\n", __func__);
+		return -EINVAL;
+	}
 
 	val = swr_master_read(swrm, SWRM_MCP_SLV_STATUS);
 	list_for_each_entry(swr_dev, &master->devices, dev_list) {
@@ -2442,7 +2455,7 @@ static void swrm_process_change_enum_slave_status(struct swr_mstr_ctrl *swrm)
 	}
 
 	num_enum_devs = 0;
-	memset(enum_devnum, 0, sizeof(SWR_MAX_DEV_NUM * 2 * sizeof(u8)));
+	memset(enum_devnum, 0, (SWR_MAX_DEV_NUM * 2 * sizeof(u8)));
 	chg_sts = swrm_check_slave_change_status(swrm, enum_devnum, &num_enum_devs);
 
 	if (num_enum_devs == 0)
@@ -2735,6 +2748,7 @@ exit:
 static irqreturn_t swrm_wakeup_interrupt(int irq, void *dev)
 {
 	struct swr_mstr_ctrl *swrm = dev;
+	struct irq_data *irqd;
 	int ret = IRQ_HANDLED;
 
 	if (!swrm || !(swrm->dev)) {
@@ -2745,14 +2759,14 @@ static irqreturn_t swrm_wakeup_interrupt(int irq, void *dev)
 	mutex_lock(&swrm->devlock);
 	if (swrm->state == SWR_MSTR_SSR || !swrm->dev_up) {
 		if (swrm->wake_irq > 0) {
-			if (unlikely(!irq_get_irq_data(swrm->wake_irq))) {
+			irqd = irq_get_irq_data(swrm->wake_irq);
+			if (unlikely(!irqd)) {
 				pr_err_ratelimited("%s: irq data is NULL\n", __func__);
 				mutex_unlock(&swrm->devlock);
 				return IRQ_NONE;
 			}
 			mutex_lock(&swrm->irq_lock);
-			if (!irqd_irq_disabled(
-			    irq_get_irq_data(swrm->wake_irq)))
+			if (!irqd_irq_disabled(irqd))
 				disable_irq_nosync(swrm->wake_irq);
 			mutex_unlock(&swrm->irq_lock);
 		}
@@ -2765,13 +2779,13 @@ static irqreturn_t swrm_wakeup_interrupt(int irq, void *dev)
 		goto exit;
 	}
 	if (swrm->wake_irq > 0) {
-		if (unlikely(!irq_get_irq_data(swrm->wake_irq))) {
+		irqd = irq_get_irq_data(swrm->wake_irq);
+		if (unlikely(!irqd)) {
 			pr_err_ratelimited("%s: irq data is NULL\n", __func__);
 			return IRQ_NONE;
 		}
 		mutex_lock(&swrm->irq_lock);
-		if (!irqd_irq_disabled(
-		    irq_get_irq_data(swrm->wake_irq)))
+		if (!irqd_irq_disabled(irqd))
 			disable_irq_nosync(swrm->wake_irq);
 		mutex_unlock(&swrm->irq_lock);
 	}
@@ -3655,6 +3669,8 @@ static int swrm_remove(struct platform_device *pdev)
 #endif
 {
 	struct swr_mstr_ctrl *swrm = platform_get_drvdata(pdev);
+	struct irq_data *irqd;
+	int ret = 0;
 
 	if (swrm->swr_mstr_ctrl_proc_entry)
 		proc_remove(swrm->swr_mstr_ctrl_proc_entry);
@@ -3663,10 +3679,13 @@ static int swrm_remove(struct platform_device *pdev)
 		swrm->reg_irq(swrm->handle, swr_mstr_interrupt,
 				swrm, SWR_IRQ_FREE);
 	} else if (swrm->irq) {
-		if (irq_get_irq_data(swrm->irq) != NULL)
-			irqd_set_trigger_type(
-				irq_get_irq_data(swrm->irq),
-				IRQ_TYPE_NONE);
+		irqd = irq_get_irq_data(swrm->irq);
+		if (unlikely(!irqd)) {
+			pr_err_ratelimited("%s: irq data is NULL\n", __func__);
+			ret = IRQ_NONE;
+			goto exit;
+		}
+		irqd_set_trigger_type(irqd, IRQ_TYPE_NONE);
 		if (swrm->swr_irq_wakeup_capable) {
 			irq_set_irq_wake(swrm->irq, 0);
 			device_init_wakeup(swrm->dev, false);
@@ -3690,11 +3709,11 @@ static int swrm_remove(struct platform_device *pdev)
 	mutex_destroy(&swrm->runtime_lock);
 	cpu_latency_qos_remove_request(&swrm->pm_qos_req);
 	devm_kfree(&pdev->dev, swrm);
-
+exit:
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 10, 0)
 	return;
 #else
-	return 0;
+	return ret;
 #endif
 }
 
@@ -3722,6 +3741,7 @@ static int swrm_runtime_resume(struct device *dev)
 	bool hw_core_err = false, aud_core_err = false;
 	struct swr_master *mstr = &swrm->master;
 	struct swr_device *swr_dev;
+	struct irq_data *irqd;
 	u32 temp = 0;
 
 	dev_dbg(dev, "%s: pm_runtime: resume, state:%d\n",
@@ -3752,8 +3772,8 @@ static int swrm_runtime_resume(struct device *dev)
 	    (swrm->state == SWR_MSTR_SSR && swrm->dev_up)) {
 		if (swrm->clk_stop_mode0_supp) {
 			if (swrm->wake_irq > 0) {
-				if (unlikely(!irq_get_irq_data
-				    (swrm->wake_irq))) {
+				irqd = irq_get_irq_data(swrm->wake_irq);
+				if (unlikely(!irqd)) {
 					pr_err_ratelimited("%s: irq data is NULL\n",
 						__func__);
 					mutex_unlock(&swrm->reslock);
@@ -3761,8 +3781,7 @@ static int swrm_runtime_resume(struct device *dev)
 					return IRQ_NONE;
 				}
 				mutex_lock(&swrm->irq_lock);
-				if (!irqd_irq_disabled(
-				    irq_get_irq_data(swrm->wake_irq)))
+				if (!irqd_irq_disabled(irqd))
 					disable_irq_nosync(swrm->wake_irq);
 				mutex_unlock(&swrm->irq_lock);
 			}
