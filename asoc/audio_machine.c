@@ -991,6 +991,16 @@ static struct snd_soc_dai_link msm_rx_cdc_dma_be_dai_links[] = {
 static struct snd_soc_dai_link msm_tx_cdc_dma_be_dai_links[] = {
 	/* TX CDC DMA Backend DAI Links */
 	{
+		.name = LPASS_BE_TX_CDC_DMA_TX_0,
+		.stream_name = LPASS_BE_TX_CDC_DMA_TX_0,
+		.capture_only = 1,
+		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
+			SND_SOC_DPCM_TRIGGER_POST},
+		.ignore_suspend = 1,
+		.ops = &msm_common_be_ops,
+		SND_SOC_DAILINK_REG(tx_dma_tx0),
+	},
+	{
 		.name = LPASS_BE_TX_CDC_DMA_TX_4,
 		.stream_name = LPASS_BE_TX_CDC_DMA_TX_4,
 		.capture_only = 1,
@@ -1338,27 +1348,6 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(quat_tdm_tx_0),
 	},
 	{
-		.name = LPASS_BE_QUIN_TDM_RX_0,
-		.stream_name = LPASS_BE_QUIN_TDM_RX_0,
-		.playback_only = 1,
-		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
-			SND_SOC_DPCM_TRIGGER_POST},
-		.ops = &msm_common_be_ops,
-		.ignore_suspend = 1,
-		.ignore_pmdown_time = 1,
-		SND_SOC_DAILINK_REG(quin_tdm_rx_0),
-	},
-	{
-		.name = LPASS_BE_QUIN_TDM_TX_0,
-		.stream_name = LPASS_BE_QUIN_TDM_TX_0,
-		.capture_only = 1,
-		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
-			SND_SOC_DPCM_TRIGGER_POST},
-		.ops = &msm_common_be_ops,
-		.ignore_suspend = 1,
-		SND_SOC_DAILINK_REG(quin_tdm_tx_0),
-	},
-	{
 		.name = LPASS_BE_SEP_TDM_RX_0,
 		.stream_name = LPASS_BE_SEP_TDM_RX_0,
 		.playback_only = 1,
@@ -1409,6 +1398,27 @@ static struct snd_soc_dai_link msm_tdm_sen_dai_links[] = {
 
 static struct snd_soc_dai_link wsa885x_tdm_dai_links[] = {
 	{
+		.name = LPASS_BE_QUIN_TDM_RX_0,
+		.stream_name = LPASS_BE_QUIN_TDM_RX_0,
+		.playback_only = 1,
+		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
+			SND_SOC_DPCM_TRIGGER_POST},
+		.ops = &msm_common_be_ops,
+		.ignore_suspend = 1,
+		.ignore_pmdown_time = 1,
+		SND_SOC_DAILINK_REG(quin_tdm_wsa885x_i2c_rx),
+	},
+	{
+		.name = LPASS_BE_QUIN_TDM_TX_0,
+		.stream_name = LPASS_BE_QUIN_TDM_TX_0,
+		.capture_only = 1,
+		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
+			SND_SOC_DPCM_TRIGGER_POST},
+		.ops = &msm_common_be_ops,
+		.ignore_suspend = 1,
+		SND_SOC_DAILINK_REG(quin_tdm_wsa885x_i2c_tx),
+	},
+	{
 		.name = LPASS_BE_SEN_TDM_RX_0,
 		.stream_name = LPASS_BE_SEN_TDM_RX_0,
 		.playback_only = 1,
@@ -1429,6 +1439,7 @@ static struct snd_soc_dai_link wsa885x_tdm_dai_links[] = {
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(sen_tdm_wsa885x_i2c_tx),
 	},
+#ifndef SND_SOC_CONFIG_QAIF
 	{
 		.name = LPASS_BE_SEN_TDM_RX_1,
 		.stream_name = LPASS_BE_SEN_TDM_RX_1,
@@ -1451,6 +1462,7 @@ static struct snd_soc_dai_link wsa885x_tdm_dai_links[] = {
 		.ignore_pmdown_time = 1,
 		SND_SOC_DAILINK_REG(sen_tdm_wsa885x_i2c_rx_virt_c2),
 	},
+#endif
 };
 
 static struct snd_soc_dai_link msm_canoe_dai_links[
