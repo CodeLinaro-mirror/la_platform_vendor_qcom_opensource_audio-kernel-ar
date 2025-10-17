@@ -204,7 +204,10 @@ audio_modules.register(
         "CONFIG_SND_SOC_CANOE": [
             "audio_machine.c"
         ],
-	"CONFIG_SND_SOC_ALOR": [
+        "CONFIG_SND_SOC_ART": [
+            "audio_machine.c"
+        ],
+        "CONFIG_SND_SOC_ALOR": [
             "audio_machine.c"
         ]
     },
@@ -603,5 +606,6 @@ audio_modules.register(
     config_option = "CONFIG_SND_SOC_WSA885X_I2C",
     srcs = [
         "wsa885x-i2c.c",
-    ]
+    ],
+    deps = [":%b_gpr_dlkm"],
 )
