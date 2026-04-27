@@ -4,7 +4,7 @@ load(":module_mgr.bzl", "define_target_modules")
 def define_art(target):
     define_target_modules(
         target = target,
-        variants = ["consolidate", "perf"],
+        variants = ["consolidate", "perf", "debug-defconfig", "defconfig"],
         registry = audio_modules,
         modules = [
             "q6_dlkm",
