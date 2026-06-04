@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2019-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2022-2024, Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
+#include <linux/version.h>
 #include <linux/module.h>
 #include <linux/init.h>
 #include <linux/slab.h>
@@ -437,7 +438,11 @@ static int swr_dmic_codec_probe(struct snd_soc_component *component)
 	struct swr_dmic_priv *swr_dmic =
 			snd_soc_component_get_drvdata(component);
 	struct snd_soc_dapm_context *dapm =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+			snd_soc_component_to_dapm(component);
+#else
 			snd_soc_component_get_dapm(component);
+#endif
 	char w_name[MAX_NAME_LEN];
 
 	if (!swr_dmic)

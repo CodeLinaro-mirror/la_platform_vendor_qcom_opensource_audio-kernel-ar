@@ -6,6 +6,7 @@
 
 #include <linux/device.h>
 #include <linux/init.h>
+#include <linux/version.h>
 #include <linux/module.h>
 #include <linux/of_device.h>
 #include <linux/platform_device.h>
@@ -550,8 +551,12 @@ static int haptics_comp_probe(struct snd_soc_component *component)
 
 	snd_soc_component_init_regmap(component, swr_hap->regmap);
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+	dapm = snd_soc_component_to_dapm(component);
+#else
 	dapm = snd_soc_component_get_dapm(component);
-	if (dapm && dapm->component) {
+#endif
+	if (dapm) {
 		snd_soc_dapm_ignore_suspend(dapm, "HAP_IN");
 		snd_soc_dapm_ignore_suspend(dapm, "HAP_OUT");
 	}

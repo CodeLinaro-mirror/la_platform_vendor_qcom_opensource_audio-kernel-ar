@@ -3027,7 +3027,11 @@ static int wcd937x_soc_codec_probe(struct snd_soc_component *component)
 {
 	struct wcd937x_priv *wcd937x = snd_soc_component_get_drvdata(component);
 	struct snd_soc_dapm_context *dapm =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+			snd_soc_component_to_dapm(component);
+#else
 			snd_soc_component_get_dapm(component);
+#endif
 	int variant;
 	int ret = -EINVAL;
 	u32 val;

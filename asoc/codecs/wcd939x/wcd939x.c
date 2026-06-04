@@ -4711,7 +4711,11 @@ static int wcd939x_soc_codec_probe(struct snd_soc_component *component)
 	struct proc_dir_entry *wcd939x_proc_regdump_file = NULL;
 	struct wcd939x_priv *wcd939x = snd_soc_component_get_drvdata(component);
 	struct snd_soc_dapm_context *dapm =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+			snd_soc_component_to_dapm(component);
+#else
 			snd_soc_component_get_dapm(component);
+#endif
 	int ret = -EINVAL;
 	u32 val;
 
@@ -5872,7 +5876,11 @@ static int wcd939x_suspend(struct device *dev)
 	}
 	if (wcd939x->dapm_bias_off ||
 		(wcd939x->component &&
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+		(snd_soc_dapm_get_bias_level(snd_soc_component_to_dapm(wcd939x->component)) ==
+#else
 		(snd_soc_component_get_bias_level(wcd939x->component) ==
+#endif
 			SND_SOC_BIAS_OFF))) {
 		msm_cdc_set_supplies_lpm_mode(wcd939x->dev,
 					      wcd939x->supplies,

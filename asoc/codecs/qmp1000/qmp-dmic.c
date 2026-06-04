@@ -3,6 +3,7 @@
  * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
+#include <linux/version.h>
 #include <linux/module.h>
 #include <linux/mod_devicetable.h>
 #include <linux/pm_runtime.h>
@@ -1012,7 +1013,11 @@ static int qmp_dmic_component_probe(struct snd_soc_component *component)
 {
 	struct qmp_sdca_dmic_priv *qmp_dmic = snd_soc_component_get_drvdata(component);
 	struct snd_soc_dapm_context *dapm =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+			snd_soc_component_to_dapm(component);
+#else
 			snd_soc_component_get_dapm(component);
+#endif
 
 	qmp_dmic = snd_soc_component_get_drvdata(component);
 

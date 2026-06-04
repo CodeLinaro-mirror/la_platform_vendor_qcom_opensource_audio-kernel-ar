@@ -3994,7 +3994,11 @@ static int wcd938x_soc_codec_probe(struct snd_soc_component *component)
 {
 	struct wcd938x_priv *wcd938x = snd_soc_component_get_drvdata(component);
 	struct snd_soc_dapm_context *dapm =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+			snd_soc_component_to_dapm(component);
+#else
 			snd_soc_component_get_dapm(component);
+#endif
 	int variant;
 	int ret = -EINVAL;
 
@@ -4699,7 +4703,11 @@ static int wcd938x_suspend(struct device *dev)
 	}
 	if (wcd938x->dapm_bias_off ||
 		(wcd938x->component &&
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+		(snd_soc_dapm_get_bias_level(snd_soc_component_to_dapm(wcd938x->component)) ==
+#else
 		(snd_soc_component_get_bias_level(wcd938x->component) ==
+#endif
 			SND_SOC_BIAS_OFF))) {
 		msm_cdc_set_supplies_lpm_mode(wcd938x->dev,
 					      wcd938x->supplies,

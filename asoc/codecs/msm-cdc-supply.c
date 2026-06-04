@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2016-2020, The Linux Foundation. All rights reserved.
- * Copyright (c) 2023-2024, Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
 #include <linux/kernel.h>
+#include <linux/version.h>
 #include <linux/module.h>
 #include <linux/of_irq.h>
 #include <linux/of_device.h>
@@ -889,15 +890,27 @@ int msm_cdc_enable_wcd_supply(struct cdc_wcd_supply *cdc_supply, bool enable)
 
 	if (enable)
 		rc = snd_soc_dapm_force_enable_pin(
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+					snd_soc_component_to_dapm(component),
+#else
 					snd_soc_component_get_dapm(component),
+#endif
 					cdc_supply->name);
 	else
 		rc = snd_soc_dapm_disable_pin(
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+					snd_soc_component_to_dapm(component),
+#else
 					snd_soc_component_get_dapm(component),
+#endif
 					cdc_supply->name);
 
 	if (!rc)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+		snd_soc_dapm_sync(snd_soc_component_to_dapm(component));
+#else
 		snd_soc_dapm_sync(snd_soc_component_get_dapm(component));
+#endif
 	else
 		dev_err_ratelimited(component->dev, "%s: micbias %s force %s pin failed\n",
 			__func__, cdc_supply->name, (enable ? "enable" : "disable"));

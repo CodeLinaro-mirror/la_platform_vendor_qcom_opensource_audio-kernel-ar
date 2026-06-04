@@ -2,6 +2,7 @@
 /* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  * SPDX-License-Identifier: GPL-2.0-only
  */
+#include <linux/version.h>
 #include <linux/module.h>
 #include <linux/slab.h>
 #include <linux/platform_device.h>
@@ -4125,7 +4126,11 @@ static int wcd9378_soc_codec_probe(struct snd_soc_component *component)
 {
 	struct wcd9378_priv *wcd9378 = snd_soc_component_get_drvdata(component);
 	struct snd_soc_dapm_context *dapm =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+			snd_soc_component_to_dapm(component);
+#else
 			snd_soc_component_get_dapm(component);
+#endif
 	int ret = -EINVAL;
 	u32 val;
 
@@ -4807,7 +4812,11 @@ static int wcd9378_suspend(struct device *dev)
 	}
 	if (wcd9378->dapm_bias_off ||
 		(wcd9378->component &&
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+		(snd_soc_dapm_get_bias_level(snd_soc_component_to_dapm(wcd9378->component)) ==
+#else
 		(snd_soc_component_get_bias_level(wcd9378->component) ==
+#endif
 			SND_SOC_BIAS_OFF))) {
 		msm_cdc_set_supplies_lpm_mode(wcd9378->dev,
 					      wcd9378->supplies,

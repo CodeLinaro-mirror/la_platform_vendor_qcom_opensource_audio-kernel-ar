@@ -977,7 +977,11 @@ static int lpass_cdc_rx_macro_int_dem_inp_mux_put(struct snd_kcontrol *kcontrol,
 				     struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
+#else
 		snd_soc_dapm_kcontrol_widget(kcontrol);
+#endif
 	struct snd_soc_component *component =
 				snd_soc_dapm_to_component(widget->dapm);
 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
@@ -2252,7 +2256,11 @@ static int lpass_cdc_rx_macro_mux_get(struct snd_kcontrol *kcontrol,
 			  struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
+#else
 		snd_soc_dapm_kcontrol_widget(kcontrol);
+#endif
 	struct snd_soc_component *component =
 				snd_soc_dapm_to_component(widget->dapm);
 	struct device *rx_dev = NULL;
@@ -2270,7 +2278,11 @@ static int lpass_cdc_rx_macro_mux_put(struct snd_kcontrol *kcontrol,
 			  struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
+#else
 		snd_soc_dapm_kcontrol_widget(kcontrol);
+#endif
 	struct snd_soc_component *component =
 				snd_soc_dapm_to_component(widget->dapm);
 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
@@ -4559,7 +4571,11 @@ static const struct lpass_cdc_rx_macro_reg_mask_val
 static int lpass_cdc_rx_macro_init(struct snd_soc_component *component)
 {
 	struct snd_soc_dapm_context *dapm =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+				snd_soc_component_to_dapm(component);
+#else
 				snd_soc_component_get_dapm(component);
+#endif
 	int ret = 0;
 	struct device *rx_dev = NULL;
 	struct lpass_cdc_rx_macro_priv *rx_priv = NULL;
@@ -4590,7 +4606,11 @@ static int lpass_cdc_rx_macro_init(struct snd_soc_component *component)
 		dev_err(rx_dev, "%s: failed to add routes\n", __func__);
 		return ret;
 	}
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+	ret = snd_soc_dapm_new_widgets(snd_soc_dapm_to_card(dapm));
+#else
 	ret = snd_soc_dapm_new_widgets(dapm->card);
+#endif
 	if (ret < 0) {
 		dev_err(rx_dev, "%s: failed to add widgets\n", __func__);
 		return ret;

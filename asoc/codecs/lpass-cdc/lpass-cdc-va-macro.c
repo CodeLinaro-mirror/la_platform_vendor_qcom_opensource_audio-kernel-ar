@@ -806,7 +806,11 @@ static int lpass_cdc_va_macro_put_dec_enum(struct snd_kcontrol *kcontrol,
 			      struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
+#else
 		snd_soc_dapm_kcontrol_widget(kcontrol);
+#endif
 	struct snd_soc_component *component =
 				snd_soc_dapm_to_component(widget->dapm);
 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
@@ -942,7 +946,11 @@ static int lpass_cdc_va_macro_tx_mixer_get(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
+#else
 		snd_soc_dapm_kcontrol_widget(kcontrol);
+#endif
 	struct snd_soc_component *component =
 				snd_soc_dapm_to_component(widget->dapm);
 	struct soc_mixer_control *mixer =
@@ -967,7 +975,11 @@ static int lpass_cdc_va_macro_tx_mixer_put(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
+#else
 		snd_soc_dapm_kcontrol_widget(kcontrol);
+#endif
 	struct snd_soc_component *component =
 				snd_soc_dapm_to_component(widget->dapm);
 	struct snd_soc_dapm_update *update = NULL;
@@ -2193,7 +2205,11 @@ static void lpass_cdc_va_macro_update_clk_div_factor(u32 div_factor,
 static int lpass_cdc_va_macro_init(struct snd_soc_component *component)
 {
 	struct snd_soc_dapm_context *dapm =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+				snd_soc_component_to_dapm(component);
+#else
 				snd_soc_component_get_dapm(component);
+#endif
 	int ret, i;
 	struct device *va_dev = NULL;
 	struct lpass_cdc_va_macro_priv *va_priv = NULL;
@@ -2234,7 +2250,11 @@ static int lpass_cdc_va_macro_init(struct snd_soc_component *component)
 		return ret;
 	}
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+	ret = snd_soc_dapm_new_widgets(snd_soc_dapm_to_card(dapm));
+#else
 	ret = snd_soc_dapm_new_widgets(dapm->card);
+#endif
 	if (ret < 0) {
 		dev_err(va_dev, "%s: Failed to add widgets\n", __func__);
 		return ret;

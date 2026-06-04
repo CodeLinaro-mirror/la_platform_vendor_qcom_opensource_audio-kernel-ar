@@ -565,7 +565,11 @@ static int lpass_cdc_tx_macro_put_dec_enum(struct snd_kcontrol *kcontrol,
 			      struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
+#else
 		snd_soc_dapm_kcontrol_widget(kcontrol);
+#endif
 	struct snd_soc_component *component =
 				snd_soc_dapm_to_component(widget->dapm);
 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
@@ -643,7 +647,11 @@ static int lpass_cdc_tx_macro_tx_mixer_get(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
+#else
 		snd_soc_dapm_kcontrol_widget(kcontrol);
+#endif
 	struct snd_soc_component *component =
 				snd_soc_dapm_to_component(widget->dapm);
 	struct soc_mixer_control *mixer =
@@ -667,7 +675,11 @@ static int lpass_cdc_tx_macro_tx_mixer_put(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
+#else
 		snd_soc_dapm_kcontrol_widget(kcontrol);
+#endif
 	struct snd_soc_component *component =
 				snd_soc_dapm_to_component(widget->dapm);
 	struct snd_soc_dapm_update *update = NULL;
@@ -2635,7 +2647,11 @@ static int lpass_cdc_tx_macro_init(struct snd_soc_component *component)
 		return -EINVAL;
 	}
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+	dapm = snd_soc_component_to_dapm(component);
+#else
 	dapm = snd_soc_component_get_dapm(component);
+#endif
 	if (!dapm) {
 		dev_err(component->dev,
 			"%s: dapm context is NULL\n", __func__);
@@ -2656,12 +2672,21 @@ static int lpass_cdc_tx_macro_init(struct snd_soc_component *component)
 		return -EINVAL;
 	}
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+	/* Add NULL check for card */
+	if (!snd_soc_dapm_to_card(dapm)) {
+		dev_err(tx_dev,
+			"%s: snd_soc_dapm_to_card(dapm) is NULL\n", __func__);
+		return -EINVAL;
+	}
+#else
 	/* Add NULL check for dapm->card */
 	if (!dapm->card) {
 		dev_err(tx_dev,
 			"%s: dapm->card is NULL\n", __func__);
 		return -EINVAL;
 	}
+#endif
 	tx_priv->version = lpass_cdc_get_version(tx_dev);
 	ret = snd_soc_dapm_new_controls(dapm, lpass_cdc_tx_macro_dapm_widgets,
 				ARRAY_SIZE(lpass_cdc_tx_macro_dapm_widgets));
@@ -2679,7 +2704,11 @@ static int lpass_cdc_tx_macro_init(struct snd_soc_component *component)
 		return ret;
 	}
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+	ret = snd_soc_dapm_new_widgets(snd_soc_dapm_to_card(dapm));
+#else
 	ret = snd_soc_dapm_new_widgets(dapm->card);
+#endif
 	if (ret < 0) {
 		dev_err(tx_dev, "%s: Failed to add widgets, ret=%d\n",
 			__func__, ret);

@@ -4,6 +4,7 @@
  * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
+#include <linux/version.h>
 #include <linux/module.h>
 #include <linux/init.h>
 #include <linux/slab.h>
@@ -1438,7 +1439,11 @@ static int wsa883x_codec_probe(struct snd_soc_component *component)
 	struct swr_device *dev;
 	int variant = 0, version = 0;
 	struct snd_soc_dapm_context *dapm =
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+			snd_soc_component_to_dapm(component);
+#else
 			snd_soc_component_get_dapm(component);
+#endif
 
 	if (!wsa883x)
 		return -EINVAL;
@@ -2144,7 +2149,11 @@ static int wsa883x_swr_suspend(struct device *dev)
 	dev_dbg(dev, "%s: system suspend\n", __func__);
 	if (wsa883x->dapm_bias_off ||
 		(wsa883x->component &&
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+		 (snd_soc_dapm_get_bias_level(snd_soc_component_to_dapm(wsa883x->component)) ==
+#else
 		 (snd_soc_component_get_bias_level(wsa883x->component) ==
+#endif
 		 SND_SOC_BIAS_OFF))) {
 		msm_cdc_set_supplies_lpm_mode(dev, wsa883x->supplies,
 					wsa883x->regulator,
