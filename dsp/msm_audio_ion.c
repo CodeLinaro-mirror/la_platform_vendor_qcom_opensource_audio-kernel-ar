@@ -685,26 +685,20 @@ void msm_audio_ion_crash_handler(void)
 	mutex_lock(&(msm_audio_ion_fd_list.list_mutex));
 	list_for_each_entry(msm_audio_fd_data,
 		&msm_audio_ion_fd_list.fd_list, list) {
-		if(msm_audio_fd_data) {
-			handle = msm_audio_fd_data->handle;
-			ion_data = dev_get_drvdata(msm_audio_fd_data->dev);
-			/*  clean if CMA was used*/
-			if (msm_audio_fd_data->hyp_assign)
-				msm_audio_hyp_unassign(msm_audio_fd_data);
-			if(handle)
-				msm_audio_ion_free(handle, ion_data);
-		}
+		handle = msm_audio_fd_data->handle;
+		ion_data = dev_get_drvdata(msm_audio_fd_data->dev);
+		/*  clean if CMA was used*/
+		if (msm_audio_fd_data->hyp_assign)
+			msm_audio_hyp_unassign(msm_audio_fd_data);
+		if (handle)
+			msm_audio_ion_free(handle, ion_data);
 	}
 	list_for_each_safe(ptr, next,
 		&msm_audio_ion_fd_list.fd_list) {
-		if(ptr) {
-			msm_audio_fd_data = list_entry(ptr, struct msm_audio_fd_data,
-							list);
-			if(msm_audio_fd_data) {
-				list_del(&(msm_audio_fd_data->list));
-				kfree(msm_audio_fd_data);
-			}
-		}
+		msm_audio_fd_data = list_entry(ptr, struct msm_audio_fd_data,
+						list);
+		list_del(&(msm_audio_fd_data->list));
+		kfree(msm_audio_fd_data);
 	}
 	mutex_unlock(&(msm_audio_ion_fd_list.list_mutex));
 }
