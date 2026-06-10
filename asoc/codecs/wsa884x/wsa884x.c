@@ -850,7 +850,8 @@ static int wsa_dev_mode_put(struct snd_kcontrol *kcontrol,
 
 	/* Check if input parameter is in range */
 	wsa_dev_index = (wsa884x->dev_index - 1) % 2;
-	if ((dev_mode + wsa_dev_index * 2) < (MAX_DEV_MODE * 2)) {
+	if (wsa_dev_index >= 0 &&
+			(dev_mode + wsa_dev_index * 2) < (MAX_DEV_MODE * 2)) {
 		wsa884x->dev_mode =  dev_mode;
 		wsa884x->system_gain = wsa884x->sys_gains[dev_mode + wsa_dev_index * 2];
 	} else {
@@ -2276,7 +2277,7 @@ static int wsa884x_swr_probe(struct swr_device *pdev)
 	memcpy(wsa884x->dai_driver, wsa_dai, sizeof(struct snd_soc_dai_driver));
 
 	/* Get last digit from HEX format */
-	dev_index = (int)((char)(pdev->addr & 0xF));
+	dev_index = (int)((unsigned char)(pdev->addr & 0xF));
 	dev_index += 1;
 
 	if (of_device_is_compatible(pdev->dev.of_node, "qcom,wsa884x_2"))
@@ -2342,6 +2343,8 @@ static int wsa884x_swr_probe(struct swr_device *pdev)
 	wsa884x->dev_index = dev_index;
 	/* wsa_dev_index is macro_agnostic index */
 	wsa_dev_index = (wsa884x->dev_index - 1) % 2;
+	if (wsa_dev_index < 0)
+		wsa_dev_index += 2;
 	wsa884x->macro_np = of_parse_phandle(pdev->dev.of_node,
 				"qcom,wsa-macro-handle", 0);
 	if (wsa884x->macro_np) {
