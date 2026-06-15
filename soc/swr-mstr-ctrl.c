@@ -3742,6 +3742,8 @@ static int swrm_probe(struct platform_device *pdev)
 	return 0;
 err_parse_num_dev:
 err_mstr_init_fail:
+	if (!swrm->is_always_on)
+		swrm_request_hw_vote(swrm, LPASS_AUDIO_CORE, false);
 	swr_unregister_master(&swrm->master);
 	device_init_wakeup(swrm->dev, false);
 err_mstr_fail:
