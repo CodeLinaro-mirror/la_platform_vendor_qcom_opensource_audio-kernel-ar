@@ -50,7 +50,9 @@
 #include <bindings/audio-codec-port-types.h>
 #include "codecs/lpass-cdc/lpass-cdc-wsa-macro.h"
 #include "canoe-port-config.h"
+#define MSM_AUDIO_DEFINE_BACKEND_NAMES
 #include "msm-audio-defs.h"
+#undef MSM_AUDIO_DEFINE_BACKEND_NAMES
 #include "msm_common.h"
 #include "msm_dailink.h"
 
@@ -80,6 +82,35 @@ enum {
 	WCD9378_DEV_INDEX,
 	ROULEAR_DEV_INDEX
 };
+
+static int msm_populate_backend_names(struct snd_soc_dai_link *dai_links,
+				      int num_links, bool use_lpaif_backends)
+{
+	const char * const *backend_names = use_lpaif_backends ?
+		msm_lpaif_backend_names : msm_qaif_backend_names;
+	int i, j;
+
+	for (i = 0, j = 0; i < num_links; i++) {
+		if (dai_links[i].id <= MSM_AUDIO_BE_INVALID ||
+		    dai_links[i].id >= MSM_AUDIO_BE_MAX) {
+			if (i != j)
+				dai_links[j] = dai_links[i];
+			j++;
+			continue;
+		}
+
+		if (!backend_names[dai_links[i].id])
+			continue;
+
+		dai_links[i].name = backend_names[dai_links[i].id];
+		dai_links[i].stream_name = backend_names[dai_links[i].id];
+		if (i != j)
+			dai_links[j] = dai_links[i];
+		j++;
+	}
+
+	return j;
+}
 
 struct msm_asoc_mach_data {
 	struct snd_info_entry *codec_root;
@@ -504,8 +535,7 @@ static void *def_wcd_mbhc_cal(void)
 static struct snd_soc_dai_link msm_common_be_dai_links[] = {
 	/* Proxy Tx BACK END DAI Link */
 	{
-		.name = LPASS_BE_RT_PROXY_PCM_TX,
-		.stream_name = LPASS_BE_RT_PROXY_PCM_TX,
+		.id = MSM_AUDIO_BE_RT_PROXY_PCM_TX,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -514,8 +544,7 @@ static struct snd_soc_dai_link msm_common_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(proxy_tx),
 	},
 	{
-		.name = LPASS_BE_RT_PROXY_PCM_TX_2,
-		.stream_name = LPASS_BE_RT_PROXY_PCM_TX_2,
+		.id = MSM_AUDIO_BE_RT_PROXY_PCM_TX_2,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -525,8 +554,7 @@ static struct snd_soc_dai_link msm_common_be_dai_links[] = {
 	},
 	/* Proxy Rx BACK END DAI Link */
 	{
-		.name = LPASS_BE_RT_PROXY_PCM_RX,
-		.stream_name = LPASS_BE_RT_PROXY_PCM_RX,
+		.id = MSM_AUDIO_BE_RT_PROXY_PCM_RX,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -536,8 +564,7 @@ static struct snd_soc_dai_link msm_common_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(proxy_rx),
 	},
 	{
-		.name = LPASS_BE_USB_AUDIO_RX,
-		.stream_name = LPASS_BE_USB_AUDIO_RX,
+		.id = MSM_AUDIO_BE_USB_AUDIO_RX,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -547,8 +574,7 @@ static struct snd_soc_dai_link msm_common_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(usb_audio_rx),
 	},
 	{
-		.name = LPASS_BE_RT_PROXY_PCM_RX_2,
-		.stream_name = LPASS_BE_RT_PROXY_PCM_RX_2,
+		.id = MSM_AUDIO_BE_RT_PROXY_PCM_RX_2,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -558,8 +584,7 @@ static struct snd_soc_dai_link msm_common_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(proxy_rx2),
 	},
 	{
-		.name = LPASS_BE_USB_AUDIO_TX,
-		.stream_name = LPASS_BE_USB_AUDIO_TX,
+		.id = MSM_AUDIO_BE_USB_AUDIO_TX,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -568,8 +593,7 @@ static struct snd_soc_dai_link msm_common_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(usb_audio_tx),
 	},
 	{
-		.name = LPASS_BE_PCM_DUMMY_TX_0,
-		.stream_name = LPASS_BE_PCM_DUMMY_TX_0,
+		.id = MSM_AUDIO_BE_PCM_DUMMY_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -579,8 +603,7 @@ static struct snd_soc_dai_link msm_common_be_dai_links[] = {
 	},
 	/* Dummy Dev Rx BACK END DAI Link */
 	{
-		.name = LPASS_BE_PCM_DUMMY_RX_0,
-		.stream_name = LPASS_BE_PCM_DUMMY_RX_0,
+		.id = MSM_AUDIO_BE_PCM_DUMMY_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -591,8 +614,7 @@ static struct snd_soc_dai_link msm_common_be_dai_links[] = {
 	},
 	/* Dummy Dev Tx BACK END DAI Link */
 	{
-		.name = LPASS_BE_PCM_DUMMY_TX_1,
-		.stream_name = LPASS_BE_PCM_DUMMY_TX_1,
+		.id = MSM_AUDIO_BE_PCM_DUMMY_TX_1,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -604,8 +626,7 @@ static struct snd_soc_dai_link msm_common_be_dai_links[] = {
 
 static struct snd_soc_dai_link msm_swr_haptics_be_dai_links[] = {
 	{
-		.name = LPASS_BE_RX_CDC_DMA_RX_6,
-		.stream_name = LPASS_BE_RX_CDC_DMA_RX_6,
+		.id = MSM_AUDIO_BE_RX_CDC_DMA_RX_6,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -615,8 +636,7 @@ static struct snd_soc_dai_link msm_swr_haptics_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(rx_dma_rx6),
 	},
 	{
-		.name = LPASS_BE_TX_CDC_DMA_TX_0,
-		.stream_name = LPASS_BE_TX_CDC_DMA_TX_0,
+		.id = MSM_AUDIO_BE_TX_CDC_DMA_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -624,10 +644,8 @@ static struct snd_soc_dai_link msm_swr_haptics_be_dai_links[] = {
 		.ops = &msm_common_be_ops,
 		SND_SOC_DAILINK_REG(tx_dma_tx0),
 	},
-#ifndef SND_SOC_CONFIG_QAIF
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_RX_4,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_RX_4,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_RX_4,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -636,14 +654,12 @@ static struct snd_soc_dai_link msm_swr_haptics_be_dai_links[] = {
 		.ops = &msm_common_be_ops,
 		SND_SOC_DAILINK_REG(wsa_dma_rx4),
 	},
-#endif
 };
 
 #ifndef CONFIG_AUDIO_BTFM_PROXY
 static struct snd_soc_dai_link msm_wcn_be_dai_links[] = {
 	{
-		.name = LPASS_BE_SLIMBUS_7_RX,
-		.stream_name = LPASS_BE_SLIMBUS_7_RX,
+		.id = MSM_AUDIO_BE_SLIMBUS_7_RX,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -655,8 +671,7 @@ static struct snd_soc_dai_link msm_wcn_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(slimbus_7_rx),
 	},
 	{
-		.name = LPASS_BE_SLIMBUS_7_TX,
-		.stream_name = LPASS_BE_SLIMBUS_7_TX,
+		.id = MSM_AUDIO_BE_SLIMBUS_7_TX,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -675,8 +690,7 @@ static struct snd_soc_dai_link msm_wcn_be_dai_links_ext[0];
 #else
 static struct snd_soc_dai_link msm_wcn_be_dai_links[] = {
         {
-                .name = LPASS_BE_BTFM_PROXY_RX_0,
-                .stream_name = LPASS_BE_BTFM_PROXY_RX_0,
+                .id = MSM_AUDIO_BE_BTFM_PROXY_RX_0,
                 .playback_only = 1,
                 .trigger = {SND_SOC_DPCM_TRIGGER_POST,
                         SND_SOC_DPCM_TRIGGER_POST},
@@ -687,8 +701,7 @@ static struct snd_soc_dai_link msm_wcn_be_dai_links[] = {
                 SND_SOC_DAILINK_REG(btfm_0_rx),
         },
         {
-                .name = LPASS_BE_BTFM_PROXY_TX_0,
-                .stream_name = LPASS_BE_BTFM_PROXY_TX_0,
+                .id = MSM_AUDIO_BE_BTFM_PROXY_TX_0,
                 .capture_only = 1,
                 .trigger = {SND_SOC_DPCM_TRIGGER_POST,
                         SND_SOC_DPCM_TRIGGER_POST},
@@ -699,8 +712,7 @@ static struct snd_soc_dai_link msm_wcn_be_dai_links[] = {
 };
 static struct snd_soc_dai_link msm_wcn_be_dai_links_ext[] = {
 	{
-		.name = LPASS_BE_BTFM_PROXY_RX_1,
-		.stream_name = LPASS_BE_BTFM_PROXY_RX_1,
+		.id = MSM_AUDIO_BE_BTFM_PROXY_RX_1,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -711,8 +723,7 @@ static struct snd_soc_dai_link msm_wcn_be_dai_links_ext[] = {
 		SND_SOC_DAILINK_REG(btfm_1_rx),
 	},
 	{
-		.name = LPASS_BE_BTFM_PROXY_TX_1,
-		.stream_name = LPASS_BE_BTFM_PROXY_TX_1,
+		.id = MSM_AUDIO_BE_BTFM_PROXY_TX_1,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -725,8 +736,7 @@ static struct snd_soc_dai_link msm_wcn_be_dai_links_ext[] = {
 static struct snd_soc_dai_link ext_disp_be_dai_link[] = {
 	/* DISP PORT BACK END DAI Link for DP0 */
 	{
-		.name = LPASS_BE_DISPLAY_PORT_RX_0,
-		.stream_name = LPASS_BE_DISPLAY_PORT_RX_0,
+		.id = MSM_AUDIO_BE_DISPLAY_PORT_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -736,8 +746,7 @@ static struct snd_soc_dai_link ext_disp_be_dai_link[] = {
 	},
 	/* DISP PORT BACK END DAI Link for DP1*/
 	{
-		.name = LPASS_BE_DISPLAY_PORT_RX_1,
-		.stream_name = LPASS_BE_DISPLAY_PORT_RX_1,
+		.id = MSM_AUDIO_BE_DISPLAY_PORT_RX_1,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -750,8 +759,7 @@ static struct snd_soc_dai_link ext_disp_be_dai_link[] = {
 static struct snd_soc_dai_link msm_wsa8855_cdc_dma_be_dai_links[] = {
 	/* WSA8855 CDC DMA Backend DAI Links */
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_RX_3,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_RX_3,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_RX_3,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -762,8 +770,7 @@ static struct snd_soc_dai_link msm_wsa8855_cdc_dma_be_dai_links[] = {
 		.init = &msm_int_wsa_init,
 	},
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_TX_3,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_TX_3,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_TX_3,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -772,8 +779,7 @@ static struct snd_soc_dai_link msm_wsa8855_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(wsa_dma_tx3),
 	},
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_TX_2,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_TX_2,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_TX_2,
 		.capture_only = 1,
 		.ignore_suspend = 1,
 		.ops = &msm_common_be_ops,
@@ -784,8 +790,7 @@ static struct snd_soc_dai_link msm_wsa8855_cdc_dma_be_dai_links[] = {
 static struct snd_soc_dai_link msm_wsa_cdc_dma_be_dai_links[] = {
 	/* WSA CDC DMA Backend DAI Links */
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_RX_0,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_RX_0,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -796,8 +801,7 @@ static struct snd_soc_dai_link msm_wsa_cdc_dma_be_dai_links[] = {
 		.init = &msm_int_wsa_init,
 	},
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_RX_1,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_RX_1,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_RX_1,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -807,8 +811,7 @@ static struct snd_soc_dai_link msm_wsa_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(wsa_dma_rx1),
 	},
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_TX_1,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_TX_1,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_TX_1,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -817,8 +820,7 @@ static struct snd_soc_dai_link msm_wsa_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(wsa_dma_tx1),
 	},
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_TX_0,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_TX_0,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_TX_0,
 		.capture_only = 1,
 		.ignore_suspend = 1,
 		.ops = &msm_common_be_ops,
@@ -826,8 +828,7 @@ static struct snd_soc_dai_link msm_wsa_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(vi_feedback),
 	},
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_TX_2,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_TX_2,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_TX_2,
 		.capture_only = 1,
 		.ignore_suspend = 1,
 		.ops = &msm_common_be_ops,
@@ -835,8 +836,7 @@ static struct snd_soc_dai_link msm_wsa_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(cps_feedback),
 	},
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_RX_0_VIRT,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_RX_0_VIRT,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_RX_0_VIRT,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -851,8 +851,7 @@ static struct snd_soc_dai_link msm_wsa_cdc_dma_be_dai_links[] = {
 static struct snd_soc_dai_link msm_wsa2_cdc_dma_be_dai_links[] = {
 	/* WSA2 CDC DMA Backend DAI Links */
 	{
-		.name = LPASS_BE_WSA2_CDC_DMA_RX_0,
-		.stream_name = LPASS_BE_WSA2_CDC_DMA_RX_0,
+		.id = MSM_AUDIO_BE_WSA2_CDC_DMA_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -863,8 +862,7 @@ static struct snd_soc_dai_link msm_wsa2_cdc_dma_be_dai_links[] = {
 		.init = &msm_int_wsa2_init,
 	},
 	{
-		.name = LPASS_BE_WSA2_CDC_DMA_RX_1,
-		.stream_name = LPASS_BE_WSA2_CDC_DMA_RX_1,
+		.id = MSM_AUDIO_BE_WSA2_CDC_DMA_RX_1,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -874,8 +872,7 @@ static struct snd_soc_dai_link msm_wsa2_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(wsa2_dma_rx1),
 	},
 	{
-		.name = LPASS_BE_WSA2_CDC_DMA_TX_1,
-		.stream_name = LPASS_BE_WSA2_CDC_DMA_TX_1,
+		.id = MSM_AUDIO_BE_WSA2_CDC_DMA_TX_1,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -884,8 +881,7 @@ static struct snd_soc_dai_link msm_wsa2_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(wsa2_dma_tx1),
 	},
 	{
-		.name = LPASS_BE_WSA2_CDC_DMA_TX_0,
-		.stream_name = LPASS_BE_WSA2_CDC_DMA_TX_0,
+		.id = MSM_AUDIO_BE_WSA2_CDC_DMA_TX_0,
 		.capture_only = 1,
 		.ignore_suspend = 1,
 		.ops = &msm_common_be_ops,
@@ -893,8 +889,7 @@ static struct snd_soc_dai_link msm_wsa2_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(wsa2_vi_feedback),
 	},
 	{
-		.name = LPASS_BE_WSA2_CDC_DMA_TX_2,
-		.stream_name = LPASS_BE_WSA2_CDC_DMA_TX_2,
+		.id = MSM_AUDIO_BE_WSA2_CDC_DMA_TX_2,
 		.capture_only = 1,
 		.ignore_suspend = 1,
 		.ops = &msm_common_be_ops,
@@ -906,8 +901,7 @@ static struct snd_soc_dai_link msm_wsa2_cdc_dma_be_dai_links[] = {
 static struct snd_soc_dai_link msm_wsa_wsa2_cdc_dma_be_dai_links[] = {
 	/* WSA CDC DMA Backend DAI Links */
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_RX_0,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_RX_0,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -918,8 +912,7 @@ static struct snd_soc_dai_link msm_wsa_wsa2_cdc_dma_be_dai_links[] = {
 		.init = &msm_int_wsa_init,
 	},
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_RX_1,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_RX_1,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_RX_1,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -929,8 +922,7 @@ static struct snd_soc_dai_link msm_wsa_wsa2_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(wsa_wsa2_dma_rx1),
 	},
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_TX_1,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_TX_1,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_TX_1,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -939,8 +931,7 @@ static struct snd_soc_dai_link msm_wsa_wsa2_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(wsa_wsa2_dma_tx1),
 	},
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_TX_0,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_TX_0,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_TX_0,
 		.capture_only = 1,
 		.ignore_suspend = 1,
 		.ops = &msm_common_be_ops,
@@ -948,8 +939,7 @@ static struct snd_soc_dai_link msm_wsa_wsa2_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(wsa_wsa2_vi_feedback),
 	},
 	{
-		.name = LPASS_BE_WSA_CDC_DMA_TX_2,
-		.stream_name = LPASS_BE_WSA_CDC_DMA_TX_2,
+		.id = MSM_AUDIO_BE_WSA_CDC_DMA_TX_2,
 		.capture_only = 1,
 		.ignore_suspend = 1,
 		.ops = &msm_common_be_ops,
@@ -961,8 +951,7 @@ static struct snd_soc_dai_link msm_wsa_wsa2_cdc_dma_be_dai_links[] = {
 static struct snd_soc_dai_link msm_rx_cdc_qaif_cpu_dma_be_dai_links[] = {
 	/* QAIF RX CDC DMA Backend DAI Links */
 	{
-		.name = LPASS_BE_RX_CDC_DMA_RX_1,
-		.stream_name = LPASS_BE_RX_CDC_DMA_RX_1,
+		.id = MSM_AUDIO_BE_RX_CDC_DMA_RX_1,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -977,8 +966,7 @@ static struct snd_soc_dai_link msm_rx_cdc_qaif_cpu_dma_be_dai_links[] = {
 static struct snd_soc_dai_link msm_rx_cdc_dma_be_dai_links[] = {
 	/* RX CDC DMA Backend DAI Links */
 	{
-		.name = LPASS_BE_RX_CDC_DMA_RX_0,
-		.stream_name = LPASS_BE_RX_CDC_DMA_RX_0,
+		.id = MSM_AUDIO_BE_RX_CDC_DMA_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -989,8 +977,7 @@ static struct snd_soc_dai_link msm_rx_cdc_dma_be_dai_links[] = {
 		.init = &msm_rx_tx_codec_init,
 	},
 	{
-		.name = LPASS_BE_RX_CDC_DMA_RX_1,
-		.stream_name = LPASS_BE_RX_CDC_DMA_RX_1,
+		.id = MSM_AUDIO_BE_RX_CDC_DMA_RX_1,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1000,8 +987,7 @@ static struct snd_soc_dai_link msm_rx_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(rx_dma_rx1),
 	},
 	{
-		.name = LPASS_BE_RX_CDC_DMA_RX_2,
-		.stream_name = LPASS_BE_RX_CDC_DMA_RX_2,
+		.id = MSM_AUDIO_BE_RX_CDC_DMA_RX_2,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1011,8 +997,7 @@ static struct snd_soc_dai_link msm_rx_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(rx_dma_rx2),
 	},
 	{
-		.name = LPASS_BE_RX_CDC_DMA_RX_3,
-		.stream_name = LPASS_BE_RX_CDC_DMA_RX_3,
+		.id = MSM_AUDIO_BE_RX_CDC_DMA_RX_3,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1023,8 +1008,7 @@ static struct snd_soc_dai_link msm_rx_cdc_dma_be_dai_links[] = {
 	},
 #ifndef CONFIG_SND_SOC_SHIKRA
 	{
-		.name = LPASS_BE_RX_CDC_DMA_RX_5,
-		.stream_name = LPASS_BE_RX_CDC_DMA_RX_5,
+		.id = MSM_AUDIO_BE_RX_CDC_DMA_RX_5,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1040,8 +1024,7 @@ static struct snd_soc_dai_link msm_tx_cdc_dma_be_dai_links[] = {
 #ifndef CONFIG_SND_SOC_SHIKRA
 	/* TX CDC DMA Backend DAI Links */
 	{
-		.name = LPASS_BE_TX_CDC_DMA_TX_4,
-		.stream_name = LPASS_BE_TX_CDC_DMA_TX_4,
+		.id = MSM_AUDIO_BE_TX_CDC_DMA_TX_4,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1055,8 +1038,7 @@ static struct snd_soc_dai_link msm_tx_cdc_dma_be_dai_links[] = {
 static struct snd_soc_dai_link msm_cdc_tx_va_dma_be_dai_links[] = {
 #ifndef CONFIG_SND_SOC_SHIKRA
 	{
-		.name = LPASS_BE_TX_CDC_DMA_TX_3,
-		.stream_name = LPASS_BE_TX_CDC_DMA_TX_3,
+		.id = MSM_AUDIO_BE_TX_CDC_DMA_TX_3,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1065,8 +1047,7 @@ static struct snd_soc_dai_link msm_cdc_tx_va_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(tx_dma_tx3),
 	},
 	{
-		.name = LPASS_BE_VA_CDC_DMA_TX_0,
-		.stream_name = LPASS_BE_VA_CDC_DMA_TX_0,
+		.id = MSM_AUDIO_BE_VA_CDC_DMA_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1079,8 +1060,7 @@ static struct snd_soc_dai_link msm_cdc_tx_va_dma_be_dai_links[] = {
 
 static struct snd_soc_dai_link msm_cdc_qmp_dma_be_dai_links[] = {
 	{
-		.name = LPASS_BE_TX_CDC_DMA_TX_3,
-		.stream_name = LPASS_BE_TX_CDC_DMA_TX_3,
+		.id = MSM_AUDIO_BE_TX_CDC_DMA_TX_3,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1089,8 +1069,7 @@ static struct snd_soc_dai_link msm_cdc_qmp_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(tx_dma_qmp_normal),
 	},
 	{
-		.name = LPASS_BE_VA_CDC_DMA_TX_0,
-		.stream_name = LPASS_BE_VA_CDC_DMA_TX_0,
+		.id = MSM_AUDIO_BE_VA_CDC_DMA_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1099,8 +1078,7 @@ static struct snd_soc_dai_link msm_cdc_qmp_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(va_dma_qmp_normal),
 	},
 	{
-		.name = LPASS_BE_VA_CDC_DMA_TX_1,
-		.stream_name = LPASS_BE_VA_CDC_DMA_TX_1,
+		.id = MSM_AUDIO_BE_VA_CDC_DMA_TX_1,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1109,8 +1087,7 @@ static struct snd_soc_dai_link msm_cdc_qmp_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(va_dma_qmp_lp),
 	},
 	{
-		.name = LPASS_BE_TX_CDC_DMA_TX_4,
-		.stream_name = LPASS_BE_TX_CDC_DMA_TX_4,
+		.id = MSM_AUDIO_BE_TX_CDC_DMA_TX_4,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1122,8 +1099,7 @@ static struct snd_soc_dai_link msm_cdc_qmp_dma_be_dai_links[] = {
 
 static struct snd_soc_dai_link msm_va_cdc_qaif_cpu_dma_be_dai_links[] = {
 	{
-		.name = LPASS_BE_TX_CDC_DMA_TX_3,
-		.stream_name = LPASS_BE_TX_CDC_DMA_TX_3,
+		.id = MSM_AUDIO_BE_TX_CDC_DMA_TX_3,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1136,8 +1112,7 @@ static struct snd_soc_dai_link msm_va_cdc_qaif_cpu_dma_be_dai_links[] = {
 #ifdef CONFIG_QAIF_VA_NOT_SUPPORTED
 static struct snd_soc_dai_link msm_va_cdc_dma_be_dai_links[] = {
 	{
-		.name = LPASS_BE_TX_CDC_DMA_TX_3,
-		.stream_name = LPASS_BE_TX_CDC_DMA_TX_3,
+		.id = MSM_AUDIO_BE_TX_CDC_DMA_TX_3,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1146,8 +1121,7 @@ static struct snd_soc_dai_link msm_va_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(va_dma_tx0),
 	},
 	{
-		.name = LPASS_BE_TX_CDC_DMA_TX_4,
-		.stream_name = LPASS_BE_TX_CDC_DMA_TX_4,
+		.id = MSM_AUDIO_BE_TX_CDC_DMA_TX_4,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1156,8 +1130,7 @@ static struct snd_soc_dai_link msm_va_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(va_dma_tx1),
 	},
 	{
-		.name = LPASS_BE_TX_CDC_DMA_TX_0,
-		.stream_name = LPASS_BE_TX_CDC_DMA_TX_0,
+		.id = MSM_AUDIO_BE_TX_CDC_DMA_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1169,8 +1142,7 @@ static struct snd_soc_dai_link msm_va_cdc_dma_be_dai_links[] = {
 #else
 static struct snd_soc_dai_link msm_va_cdc_dma_be_dai_links[] = {
 	{
-		.name = LPASS_BE_VA_CDC_DMA_TX_1,
-		.stream_name = LPASS_BE_VA_CDC_DMA_TX_1,
+		.id = MSM_AUDIO_BE_VA_CDC_DMA_TX_1,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1179,8 +1151,7 @@ static struct snd_soc_dai_link msm_va_cdc_dma_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(va_dma_tx1),
 	},
 	{
-		.name = LPASS_BE_VA_CDC_DMA_TX_2,
-		.stream_name = LPASS_BE_VA_CDC_DMA_TX_2,
+		.id = MSM_AUDIO_BE_VA_CDC_DMA_TX_2,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1204,8 +1175,7 @@ static struct snd_soc_dai_link msm_va_cdc_dma_be_dai_links[] = {
  */
 static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 	{
-		.name = LPASS_BE_PRI_MI2S_RX,
-		.stream_name = LPASS_BE_PRI_MI2S_RX,
+		.id = MSM_AUDIO_BE_PRI_MI2S_RX,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1215,8 +1185,7 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 		SND_SOC_DAILINK_REG(pri_mi2s_rx),
 	},
 	{
-		.name = LPASS_BE_PRI_MI2S_TX,
-		.stream_name = LPASS_BE_PRI_MI2S_TX,
+		.id = MSM_AUDIO_BE_PRI_MI2S_TX,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1225,8 +1194,7 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 		SND_SOC_DAILINK_REG(pri_mi2s_tx),
 	},
 	{
-		.name = LPASS_BE_SEC_MI2S_RX,
-		.stream_name = LPASS_BE_SEC_MI2S_RX,
+		.id = MSM_AUDIO_BE_SEC_MI2S_RX,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1236,8 +1204,7 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 		SND_SOC_DAILINK_REG(sec_mi2s_rx),
 	},
 	{
-		.name = LPASS_BE_SEC_MI2S_TX,
-		.stream_name = LPASS_BE_SEC_MI2S_TX,
+		.id = MSM_AUDIO_BE_SEC_MI2S_TX,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1246,8 +1213,7 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 		SND_SOC_DAILINK_REG(sec_mi2s_tx),
 	},
 	{
-		.name = LPASS_BE_TERT_MI2S_RX,
-		.stream_name = LPASS_BE_TERT_MI2S_RX,
+		.id = MSM_AUDIO_BE_TERT_MI2S_RX,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1257,8 +1223,7 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 		SND_SOC_DAILINK_REG(tert_mi2s_rx),
 	},
 	{
-		.name = LPASS_BE_TERT_MI2S_TX,
-		.stream_name = LPASS_BE_TERT_MI2S_TX,
+		.id = MSM_AUDIO_BE_TERT_MI2S_TX,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1267,8 +1232,7 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 		SND_SOC_DAILINK_REG(tert_mi2s_tx),
 	},
 	{
-		.name = LPASS_BE_QUAT_MI2S_RX,
-		.stream_name = LPASS_BE_QUAT_MI2S_RX,
+		.id = MSM_AUDIO_BE_QUAT_MI2S_RX,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1278,8 +1242,7 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 		SND_SOC_DAILINK_REG(quat_mi2s_rx),
 	},
 	{
-		.name = LPASS_BE_QUAT_MI2S_TX,
-		.stream_name = LPASS_BE_QUAT_MI2S_TX,
+		.id = MSM_AUDIO_BE_QUAT_MI2S_TX,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1288,8 +1251,7 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 		SND_SOC_DAILINK_REG(quat_mi2s_tx),
 	},
 	{
-		.name = LPASS_BE_QUIN_MI2S_RX,
-		.stream_name = LPASS_BE_QUIN_MI2S_RX,
+		.id = MSM_AUDIO_BE_QUIN_MI2S_RX,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1299,8 +1261,7 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 		SND_SOC_DAILINK_REG(quin_mi2s_rx),
 	},
 	{
-		.name = LPASS_BE_QUIN_MI2S_TX,
-		.stream_name = LPASS_BE_QUIN_MI2S_TX,
+		.id = MSM_AUDIO_BE_QUIN_MI2S_TX,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1309,8 +1270,7 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 		SND_SOC_DAILINK_REG(quin_mi2s_tx),
 	},
 	{
-		.name = LPASS_BE_SEN_MI2S_RX,
-		.stream_name = LPASS_BE_SEN_MI2S_RX,
+		.id = MSM_AUDIO_BE_SEN_MI2S_RX,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1320,8 +1280,7 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 		SND_SOC_DAILINK_REG(sen_mi2s_rx),
 	},
 	{
-		.name = LPASS_BE_SEN_MI2S_TX,
-		.stream_name = LPASS_BE_SEN_MI2S_TX,
+		.id = MSM_AUDIO_BE_SEN_MI2S_TX,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1330,8 +1289,7 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 		SND_SOC_DAILINK_REG(sen_mi2s_tx),
 	},
 	{
-		.name = LPASS_BE_SEP_MI2S_RX,
-		.stream_name = LPASS_BE_SEP_MI2S_RX,
+		.id = MSM_AUDIO_BE_SEP_MI2S_RX,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1341,8 +1299,7 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 		SND_SOC_DAILINK_REG(sep_mi2s_rx),
 	},
 	{
-		.name = LPASS_BE_SEP_MI2S_TX,
-		.stream_name = LPASS_BE_SEP_MI2S_TX,
+		.id = MSM_AUDIO_BE_SEP_MI2S_TX,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1354,8 +1311,7 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 
 static struct snd_soc_dai_link msm_mi2s_qaif_cpu_dai_links[] = {
 	{
-		.name = LPASS_BE_QUIN_MI2S_RX,
-		.stream_name = LPASS_BE_QUIN_MI2S_RX,
+		.id = MSM_AUDIO_BE_QUIN_MI2S_RX,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1365,8 +1321,7 @@ static struct snd_soc_dai_link msm_mi2s_qaif_cpu_dai_links[] = {
 		SND_SOC_DAILINK_REG(quin_qaif_mi2s_rx),
 	},
 	{
-		.name = LPASS_BE_QUIN_MI2S_TX,
-		.stream_name = LPASS_BE_QUIN_MI2S_TX,
+		.id = MSM_AUDIO_BE_QUIN_MI2S_TX,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1375,8 +1330,7 @@ static struct snd_soc_dai_link msm_mi2s_qaif_cpu_dai_links[] = {
 		SND_SOC_DAILINK_REG(quin_qaif_mi2s_tx),
 	},
 	{
-		.name = LPASS_BE_SEN_MI2S_RX,
-		.stream_name = LPASS_BE_SEN_MI2S_RX,
+		.id = MSM_AUDIO_BE_SEN_MI2S_RX,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1386,8 +1340,7 @@ static struct snd_soc_dai_link msm_mi2s_qaif_cpu_dai_links[] = {
 		SND_SOC_DAILINK_REG(sen_qaif_mi2s_rx),
 	},
 	{
-		.name = LPASS_BE_SEN_MI2S_TX,
-		.stream_name = LPASS_BE_SEN_MI2S_TX,
+		.id = MSM_AUDIO_BE_SEN_MI2S_TX,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1399,8 +1352,7 @@ static struct snd_soc_dai_link msm_mi2s_qaif_cpu_dai_links[] = {
 
 static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 	{
-		.name = LPASS_BE_PRI_TDM_RX_0,
-		.stream_name = LPASS_BE_PRI_TDM_RX_0,
+		.id = MSM_AUDIO_BE_PRI_TDM_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1410,8 +1362,7 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(pri_tdm_rx_0),
 	},
 	{
-		.name = LPASS_BE_PRI_TDM_TX_0,
-		.stream_name = LPASS_BE_PRI_TDM_TX_0,
+		.id = MSM_AUDIO_BE_PRI_TDM_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1420,8 +1371,7 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(pri_tdm_tx_0),
 	},
 	{
-		.name = LPASS_BE_SEC_TDM_RX_0,
-		.stream_name = LPASS_BE_SEC_TDM_RX_0,
+		.id = MSM_AUDIO_BE_SEC_TDM_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1431,8 +1381,7 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(sec_tdm_rx_0),
 	},
 	{
-		.name = LPASS_BE_SEC_TDM_TX_0,
-		.stream_name = LPASS_BE_SEC_TDM_TX_0,
+		.id = MSM_AUDIO_BE_SEC_TDM_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1441,8 +1390,7 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(sec_tdm_tx_0),
 	},
 	{
-		.name = LPASS_BE_TERT_TDM_RX_0,
-		.stream_name = LPASS_BE_TERT_TDM_RX_0,
+		.id = MSM_AUDIO_BE_TERT_TDM_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1452,8 +1400,7 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(tert_tdm_rx_0),
 	},
 	{
-		.name = LPASS_BE_TERT_TDM_TX_0,
-		.stream_name = LPASS_BE_TERT_TDM_TX_0,
+		.id = MSM_AUDIO_BE_TERT_TDM_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1462,8 +1409,7 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(tert_tdm_tx_0),
 	},
 	{
-		.name = LPASS_BE_QUAT_TDM_RX_0,
-		.stream_name = LPASS_BE_QUAT_TDM_RX_0,
+		.id = MSM_AUDIO_BE_QUAT_TDM_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1473,8 +1419,7 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(quat_tdm_rx_0),
 	},
 	{
-		.name = LPASS_BE_QUAT_TDM_TX_0,
-		.stream_name = LPASS_BE_QUAT_TDM_TX_0,
+		.id = MSM_AUDIO_BE_QUAT_TDM_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1483,8 +1428,7 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(quat_tdm_tx_0),
 	},
 	{
-		.name = LPASS_BE_SEP_TDM_RX_0,
-		.stream_name = LPASS_BE_SEP_TDM_RX_0,
+		.id = MSM_AUDIO_BE_SEP_TDM_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1494,8 +1438,7 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(sep_tdm_rx_0),
 	},
 	{
-		.name = LPASS_BE_SEP_TDM_TX_0,
-		.stream_name = LPASS_BE_SEP_TDM_TX_0,
+		.id = MSM_AUDIO_BE_SEP_TDM_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1507,8 +1450,7 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 
 static struct snd_soc_dai_link msm_tdm_sen_qaif_cpu_dai_links[] = {
 	{
-		.name = LPASS_BE_SEN_TDM_RX_0,
-		.stream_name = LPASS_BE_SEN_TDM_RX_0,
+		.id = MSM_AUDIO_BE_SEN_TDM_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1518,8 +1460,7 @@ static struct snd_soc_dai_link msm_tdm_sen_qaif_cpu_dai_links[] = {
 		SND_SOC_DAILINK_REG(sen_tdm_qaif_rx_0),
 	},
 	{
-		.name = LPASS_BE_SEN_TDM_TX_0,
-		.stream_name = LPASS_BE_SEN_TDM_TX_0,
+		.id = MSM_AUDIO_BE_SEN_TDM_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1531,8 +1472,7 @@ static struct snd_soc_dai_link msm_tdm_sen_qaif_cpu_dai_links[] = {
 
 static struct snd_soc_dai_link msm_tdm_sen_dai_links[] = {
 	{
-		.name = LPASS_BE_SEN_TDM_RX_0,
-		.stream_name = LPASS_BE_SEN_TDM_RX_0,
+		.id = MSM_AUDIO_BE_SEN_TDM_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1542,8 +1482,7 @@ static struct snd_soc_dai_link msm_tdm_sen_dai_links[] = {
 		SND_SOC_DAILINK_REG(sen_tdm_rx_0),
 	},
 	{
-		.name = LPASS_BE_SEN_TDM_TX_0,
-		.stream_name = LPASS_BE_SEN_TDM_TX_0,
+		.id = MSM_AUDIO_BE_SEN_TDM_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1556,8 +1495,7 @@ static struct snd_soc_dai_link msm_tdm_sen_dai_links[] = {
 
 static struct snd_soc_dai_link wsa885x_tdm_qaif_cpu_dai_links[] = {
 	{
-		.name = LPASS_BE_QUIN_TDM_RX_0,
-		.stream_name = LPASS_BE_QUIN_TDM_RX_0,
+		.id = MSM_AUDIO_BE_QUIN_TDM_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1567,8 +1505,7 @@ static struct snd_soc_dai_link wsa885x_tdm_qaif_cpu_dai_links[] = {
 		SND_SOC_DAILINK_REG(quin_tdm_qaif_wsa885x_i2c_rx),
 	},
 	{
-		.name = LPASS_BE_QUIN_TDM_TX_0,
-		.stream_name = LPASS_BE_QUIN_TDM_TX_0,
+		.id = MSM_AUDIO_BE_QUIN_TDM_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1577,8 +1514,7 @@ static struct snd_soc_dai_link wsa885x_tdm_qaif_cpu_dai_links[] = {
 		SND_SOC_DAILINK_REG(quin_tdm_qaif_wsa885x_i2c_tx),
 	},
 	{
-		.name = LPASS_BE_SEN_TDM_RX_0,
-		.stream_name = LPASS_BE_SEN_TDM_RX_0,
+		.id = MSM_AUDIO_BE_SEN_TDM_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1588,8 +1524,7 @@ static struct snd_soc_dai_link wsa885x_tdm_qaif_cpu_dai_links[] = {
 		SND_SOC_DAILINK_REG(sen_tdm_qaif_wsa885x_i2c_rx),
 	},
 	{
-		.name = LPASS_BE_SEN_TDM_TX_0,
-		.stream_name = LPASS_BE_SEN_TDM_TX_0,
+		.id = MSM_AUDIO_BE_SEN_TDM_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1601,8 +1536,7 @@ static struct snd_soc_dai_link wsa885x_tdm_qaif_cpu_dai_links[] = {
 
 static struct snd_soc_dai_link wsa885x_tdm_dai_links[] = {
 	{
-		.name = LPASS_BE_QUIN_TDM_RX_0,
-		.stream_name = LPASS_BE_QUIN_TDM_RX_0,
+		.id = MSM_AUDIO_BE_QUIN_TDM_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1612,8 +1546,7 @@ static struct snd_soc_dai_link wsa885x_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(quin_tdm_wsa885x_i2c_rx),
 	},
 	{
-		.name = LPASS_BE_QUIN_TDM_TX_0,
-		.stream_name = LPASS_BE_QUIN_TDM_TX_0,
+		.id = MSM_AUDIO_BE_QUIN_TDM_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1622,8 +1555,7 @@ static struct snd_soc_dai_link wsa885x_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(quin_tdm_wsa885x_i2c_tx),
 	},
 	{
-		.name = LPASS_BE_SEN_TDM_RX_0,
-		.stream_name = LPASS_BE_SEN_TDM_RX_0,
+		.id = MSM_AUDIO_BE_SEN_TDM_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1633,8 +1565,7 @@ static struct snd_soc_dai_link wsa885x_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(sen_tdm_wsa885x_i2c_rx),
 	},
 	{
-		.name = LPASS_BE_SEN_TDM_TX_0,
-		.stream_name = LPASS_BE_SEN_TDM_TX_0,
+		.id = MSM_AUDIO_BE_SEN_TDM_TX_0,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1642,10 +1573,8 @@ static struct snd_soc_dai_link wsa885x_tdm_dai_links[] = {
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(sen_tdm_wsa885x_i2c_tx),
 	},
-#ifndef SND_SOC_CONFIG_QAIF
 	{
-		.name = LPASS_BE_SEN_TDM_RX_1,
-		.stream_name = LPASS_BE_SEN_TDM_RX_1,
+		.id = MSM_AUDIO_BE_SEN_TDM_RX_1,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1655,8 +1584,7 @@ static struct snd_soc_dai_link wsa885x_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(sen_tdm_wsa885x_i2c_rx_virt_c1),
 	},
 	{
-		.name = LPASS_BE_SEN_TDM_RX_2,
-		.stream_name = LPASS_BE_SEN_TDM_RX_2,
+		.id = MSM_AUDIO_BE_SEN_TDM_RX_2,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1665,7 +1593,6 @@ static struct snd_soc_dai_link wsa885x_tdm_dai_links[] = {
 		.ignore_pmdown_time = 1,
 		SND_SOC_DAILINK_REG(sen_tdm_wsa885x_i2c_rx_virt_c2),
 	},
-#endif
 };
 
 static struct snd_soc_dai_link msm_canoe_dai_links[
@@ -1816,8 +1743,7 @@ struct snd_soc_card snd_soc_card_stub_msm = {
 static struct snd_soc_dai_link msm_stub_be_dai_links[] = {
 	/* Backend DAI Links */
 	{
-		.name = LPASS_BE_PRI_AUXPCM_RX,
-		.stream_name = LPASS_BE_PRI_AUXPCM_RX,
+		.id = MSM_AUDIO_BE_PRI_AUXPCM_RX,
 		.playback_only = 1,
 		.init = &msm_audrx_stub_init,
 		.ignore_pmdown_time = 1,
@@ -1826,8 +1752,7 @@ static struct snd_soc_dai_link msm_stub_be_dai_links[] = {
 		SND_SOC_DAILINK_REG(auxpcm_rx),
 	},
 	{
-		.name = LPASS_BE_PRI_AUXPCM_TX,
-		.stream_name = LPASS_BE_PRI_AUXPCM_TX,
+		.id = MSM_AUDIO_BE_PRI_AUXPCM_TX,
 		.capture_only = 1,
 		.ignore_suspend = 1,
 		.ops = &msm_stub_be_ops,
@@ -2170,6 +2095,18 @@ static struct snd_soc_card *populate_snd_card_dailinks(struct device *dev, int w
 
 		dailink = msm_stub_dai_links;
 		total_links = ARRAY_SIZE(msm_stub_be_dai_links);
+	}
+
+	if (dailink) {
+		bool use_lpaif_backends = of_find_property(dev->of_node,
+						       "qcom,lpaif-backends", NULL);
+
+		if (use_lpaif_backends)
+			dev_dbg(dev, "%s(): LPAIF backend names selected\n",
+				__func__);
+
+		total_links = msm_populate_backend_names(dailink, total_links,
+							 use_lpaif_backends);
 	}
 
 	if (card) {

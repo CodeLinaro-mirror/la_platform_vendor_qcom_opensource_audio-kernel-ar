@@ -58,7 +58,6 @@ def define_art(target):
             "CONFIG_SOUNDWIRE_MSTR_CTRL",
             "CONFIG_SWRM_VER_2P0",
             "CONFIG_SWRM_VER_4P0",
-            "SND_SOC_CONFIG_QAIF",
             "CONFIG_BOLERO_VER_2P85",
             "CONFIG_BOLERO_VER_4P0",
             "CONFIG_WCD9XXX_CODEC_CORE_V2",
