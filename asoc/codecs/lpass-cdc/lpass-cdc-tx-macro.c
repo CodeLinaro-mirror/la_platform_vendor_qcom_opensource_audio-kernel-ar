@@ -250,12 +250,11 @@ static int lpass_cdc_tx_macro_mclk_enable(
 				__func__);
 			goto exit;
 		}
-		lpass_cdc_clk_rsc_fs_gen_request(tx_priv->dev,
-					true);
+		lpass_cdc_clk_rsc_fs_gen_request(tx_priv->dev, true);
 		regcache_mark_dirty(regmap);
-		regcache_sync_region(regmap,
-				TX_START_OFFSET,
-				TX_MAX_OFFSET);
+		regcache_sync_region(regmap, TX_START_OFFSET,
+				tx_priv->version >= LPASS_CDC_VERSION_2_85 ?
+				TX_MAX_OFFSET_V2P85 : TX_MAX_OFFSET_V2);
 		if (tx_priv->tx_mclk_users == 0) {
 			regmap_update_bits(regmap,
 				LPASS_CDC_TX_CLK_RST_CTRL_MCLK_CONTROL,
@@ -1058,13 +1057,11 @@ static int lpass_cdc_tx_macro_enable_dec(struct snd_soc_dapm_widget *w,
 	u16 adc_mux_reg = 0;
 	u16 adc_mux0_reg = 0;
 	u16 dmic_clk_reg = 0;
-#ifdef CONFIG_BOLERO_VER_2P85
 	u16 adapt_ctrl = 0;
 	u16 adapt_pdm_ctl0 = 0;
 	u16 adapt_pdm_ctl1 = 0;
 	u16 adc_bypass_reg = 0;
 	u8 i = 0;
-#endif
 	int hpf_delay = LPASS_CDC_TX_MACRO_DMIC_HPF_DELAY_MS;
 	int unmute_delay = LPASS_CDC_TX_MACRO_DMIC_UNMUTE_DELAY_MS;
 	struct device *tx_dev = NULL;
@@ -1095,7 +1092,6 @@ static int lpass_cdc_tx_macro_enable_dec(struct snd_soc_dapm_widget *w,
 			LPASS_CDC_TX_MACRO_ADC_MUX_CFG_OFFSET * decimator;
 	tx_fs_reg = LPASS_CDC_TX0_TX_PATH_CTL +
 			LPASS_CDC_TX_MACRO_TX_PATH_OFFSET * decimator;
-#ifdef CONFIG_BOLERO_VER_2P85
 	adapt_ctrl = LPASS_TX_CDC_ADPT0_ADPT_CTRL +
 			LPASS_CDC_TX_MACRO_TX_PATH_OFFSET * decimator;
 	adapt_pdm_ctl0 = LPASS_TX_CDC_ADPT0_DBG_PDM_RATE_CTRL_0 +
@@ -1104,7 +1100,6 @@ static int lpass_cdc_tx_macro_enable_dec(struct snd_soc_dapm_widget *w,
 			LPASS_CDC_TX_MACRO_TX_PATH_OFFSET * decimator;
 	adc_bypass_reg = LPASS_CDC_TX0_TX_PATH_CFG2 +
 			LPASS_CDC_TX_MACRO_TX_PATH_OFFSET * decimator;
-#endif
 
 	tx_priv->pcm_rate[decimator] = (snd_soc_component_read(component,
 				     tx_fs_reg) & 0x0F);
@@ -1140,37 +1135,66 @@ static int lpass_cdc_tx_macro_enable_dec(struct snd_soc_dapm_widget *w,
 					/* TODO: Add all DIV support */
 		}
 		usleep_range(5000, 5050);
-#ifdef CONFIG_BOLERO_VER_2P85
-		if (tx_priv->adapt_tuning_registers > 0 && !tx_priv->hpf_adapt_bypass_en) {
-			snd_soc_component_update_bits(component, adapt_pdm_ctl0, 0xFF, 0x59);
-			snd_soc_component_update_bits(component, adapt_pdm_ctl1, 0xFF, 0x06);
-			snd_soc_component_update_bits(component, dec_cfg_reg, 0xFF, 0x00);
-			snd_soc_component_update_bits(component, adapt_ctrl, 0xFF, 0x41);
-			/* enable active detection for amic case */
-			if (is_amic_enabled(component, decimator))
-				snd_soc_component_update_bits(component, adc_bypass_reg, 0xFF, 0x3);
-			if (tx_priv->adapt_tuning_registers <= MAX_TUNING_REG_VALUE_PAIRS) {
-				if (!tx_priv->bcs_enable) {
-					for (i = 0; i < tx_priv->adapt_tuning_registers; i += 3) {
-						snd_soc_component_update_bits(component,
-						(tx_priv->tuning_reg_values[i] +
-						 LPASS_CDC_TX_MACRO_TX_PATH_OFFSET * decimator),
-						 0xFF, tx_priv->tuning_reg_values[i + 1]);
-					}
-				} else {
-					for (i = 0; i < tx_priv->adapt_tuning_registers; i += 3) {
-						snd_soc_component_update_bits(component,
-						(tx_priv->tuning_reg_values[i] +
-						LPASS_CDC_TX_MACRO_TX_PATH_OFFSET * decimator),
-						0xFF, tx_priv->tuning_reg_values[i + 2]);
+		if (tx_priv->version >= LPASS_CDC_VERSION_2_85) {
+			if (tx_priv->adapt_tuning_registers > 0 && !tx_priv->hpf_adapt_bypass_en) {
+				snd_soc_component_update_bits(component,
+							      adapt_pdm_ctl0,
+							      0xFF, 0x59);
+				snd_soc_component_update_bits(component,
+							      adapt_pdm_ctl1,
+							      0xFF, 0x06);
+				snd_soc_component_update_bits(component,
+							      dec_cfg_reg,
+							      0xFF, 0x00);
+				snd_soc_component_update_bits(component,
+							      adapt_ctrl,
+							      0xFF, 0x41);
+				/* enable active detection for amic case */
+				if (is_amic_enabled(component, decimator)) {
+					snd_soc_component_update_bits(component,
+								      adc_bypass_reg,
+								      0xFF, 0x3);
+				}
+				if (tx_priv->adapt_tuning_registers <= MAX_TUNING_REG_VALUE_PAIRS) {
+					if (!tx_priv->bcs_enable) {
+						for (i = 0;
+						     i < tx_priv->adapt_tuning_registers;
+						     i += 3) {
+							u32 offset =
+								LPASS_CDC_TX_MACRO_TX_PATH_OFFSET *
+								decimator;
+							u32 reg = tx_priv->tuning_reg_values[i] +
+								  offset;
+							u32 val = tx_priv->tuning_reg_values[i + 1];
+
+							snd_soc_component_update_bits(component,
+										      reg,
+										      0xFF,
+										      val);
+						}
+					} else {
+						for (i = 0;
+						     i < tx_priv->adapt_tuning_registers;
+						     i += 3) {
+							u32 offset =
+								LPASS_CDC_TX_MACRO_TX_PATH_OFFSET *
+								decimator;
+							u32 reg = tx_priv->tuning_reg_values[i] +
+								  offset;
+							u32 val = tx_priv->tuning_reg_values[i + 2];
+
+							snd_soc_component_update_bits(component,
+										      reg,
+										      0xFF,
+										      val);
+						}
 					}
 				}
+			} else {
+				//Disable adapt block
+				snd_soc_component_update_bits(component, adapt_ctrl, 0xFF, 0x00);
 			}
-		} else {
-			//Disable adapt block
-			snd_soc_component_update_bits(component, adapt_ctrl, 0xFF, 0x00);
 		}
-#endif
 		snd_soc_component_update_bits(component,
 			tx_vol_ctl_reg, 0x20, 0x20);
 		if (!is_amic_enabled(component, decimator)) {
@@ -1307,10 +1331,9 @@ static int lpass_cdc_tx_macro_enable_dec(struct snd_soc_dapm_widget *w,
 					LPASS_CDC_VA_TOP_CSR_SWR_CTRL, 0x0F,
 					0x00);
 		}
-#ifdef CONFIG_BOLERO_VER_2P85
 		/* bypass active detection during usecase teardown */
-		snd_soc_component_update_bits(component, adc_bypass_reg, 0xFF, 0x3);
-#endif
+		if (tx_priv->version >= LPASS_CDC_VERSION_2_85)
+			snd_soc_component_update_bits(component, adc_bypass_reg, 0xFF, 0x3);
 		break;
 	}
 	return 0;
@@ -1554,15 +1577,30 @@ static const struct snd_kcontrol_new name##_mux = \
 #define LPASS_CDC_TX_MACRO_DAPM_MUX(name, shift, kctl) \
 		SND_SOC_DAPM_MUX(name, SND_SOC_NOPM, shift, 0, &kctl##_mux)
 
-#ifdef CONFIG_BOLERO_VER_4P0
-static const char * const adc_mux_text[] = {
+static const char * const adc_mux_text_v4[] = {
 	"MSM_DMIC", "SWR_MIC", "ANC_FB_TUNE1", "RX_SWR_MIC"
 };
-#else
+
 static const char * const adc_mux_text[] = {
 	"MSM_DMIC", "SWR_MIC", "ANC_FB_TUNE1"
 };
-#endif
+
+LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_dec0_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX0_CFG1,
+		   0, adc_mux_text_v4);
+LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_dec1_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX1_CFG1,
+		   0, adc_mux_text_v4);
+LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_dec2_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX2_CFG1,
+		   0, adc_mux_text_v4);
+LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_dec3_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX3_CFG1,
+		   0, adc_mux_text_v4);
+LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_dec4_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX4_CFG1,
+		   0, adc_mux_text_v4);
+LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_dec5_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX5_CFG1,
+		   0, adc_mux_text_v4);
+LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_dec6_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX6_CFG1,
+		   0, adc_mux_text_v4);
+LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_dec7_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX7_CFG1,
+		   0, adc_mux_text_v4);
 
 LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_dec0, LPASS_CDC_TX_INP_MUX_ADC_MUX0_CFG1,
 		   0, adc_mux_text);
@@ -1581,7 +1619,6 @@ LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_dec6, LPASS_CDC_TX_INP_MUX_ADC_MUX6_CFG1,
 LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_dec7, LPASS_CDC_TX_INP_MUX_ADC_MUX7_CFG1,
 		   0, adc_mux_text);
 
-#ifdef CONFIG_BOLERO_VER_4P0
 static const char * const tx_wsa_mux_text[] = {
 	"NO_WSA", "WSA1", "WSA2", "WSA3", "WSA4"
 };
@@ -1602,7 +1639,6 @@ LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_wsa_mux6, LPASS_CDC_TX_INP_MUX_ADC_MUX6_CFG1,
 		   4, tx_wsa_mux_text);
 LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_wsa_mux7, LPASS_CDC_TX_INP_MUX_ADC_MUX7_CFG1,
 		   4, tx_wsa_mux_text);
-#endif
 
 static const char * const dmic_mux_text[] = {
 	"ZERO", "DMIC0", "DMIC1", "DMIC2", "DMIC3",
@@ -1641,18 +1677,48 @@ LPASS_CDC_TX_MACRO_DAPM_ENUM_EXT(tx_dmic7, LPASS_CDC_TX_INP_MUX_ADC_MUX7_CFG0,
 			4, dmic_mux_text, snd_soc_dapm_get_enum_double,
 			lpass_cdc_tx_macro_put_dec_enum);
 
-#ifdef CONFIG_BOLERO_VER_4P0
-static const char * const smic_mux_text[] = {
+static const char * const smic_mux_text_v4[] = {
 	"ZERO", "SWR_MIC0", "SWR_MIC1", "SWR_MIC2", "SWR_MIC3",
 	"SWR_MIC4", "SWR_MIC5", "SWR_MIC6", "SWR_MIC7",
 };
-#else
+
 static const char * const smic_mux_text[] = {
 	"ZERO", "SWR_MIC0", "SWR_MIC1", "SWR_MIC2", "SWR_MIC3",
 	"SWR_MIC4", "SWR_MIC5", "SWR_MIC6", "SWR_MIC7",
 	"SWR_MIC8", "SWR_MIC9", "SWR_MIC10", "SWR_MIC11"
 };
-#endif
+
+LPASS_CDC_TX_MACRO_DAPM_ENUM_EXT(tx_smic0_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX0_CFG0,
+			0, smic_mux_text_v4, snd_soc_dapm_get_enum_double,
+			lpass_cdc_tx_macro_put_dec_enum);
+
+LPASS_CDC_TX_MACRO_DAPM_ENUM_EXT(tx_smic1_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX1_CFG0,
+			0, smic_mux_text_v4, snd_soc_dapm_get_enum_double,
+			lpass_cdc_tx_macro_put_dec_enum);
+
+LPASS_CDC_TX_MACRO_DAPM_ENUM_EXT(tx_smic2_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX2_CFG0,
+			0, smic_mux_text_v4, snd_soc_dapm_get_enum_double,
+			lpass_cdc_tx_macro_put_dec_enum);
+
+LPASS_CDC_TX_MACRO_DAPM_ENUM_EXT(tx_smic3_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX3_CFG0,
+			0, smic_mux_text_v4, snd_soc_dapm_get_enum_double,
+			lpass_cdc_tx_macro_put_dec_enum);
+
+LPASS_CDC_TX_MACRO_DAPM_ENUM_EXT(tx_smic4_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX4_CFG0,
+			0, smic_mux_text_v4, snd_soc_dapm_get_enum_double,
+			lpass_cdc_tx_macro_put_dec_enum);
+
+LPASS_CDC_TX_MACRO_DAPM_ENUM_EXT(tx_smic5_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX5_CFG0,
+			0, smic_mux_text_v4, snd_soc_dapm_get_enum_double,
+			lpass_cdc_tx_macro_put_dec_enum);
+
+LPASS_CDC_TX_MACRO_DAPM_ENUM_EXT(tx_smic6_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX6_CFG0,
+			0, smic_mux_text_v4, snd_soc_dapm_get_enum_double,
+			lpass_cdc_tx_macro_put_dec_enum);
+
+LPASS_CDC_TX_MACRO_DAPM_ENUM_EXT(tx_smic7_v4, LPASS_CDC_TX_INP_MUX_ADC_MUX7_CFG0,
+			0, smic_mux_text_v4, snd_soc_dapm_get_enum_double,
+			lpass_cdc_tx_macro_put_dec_enum);
 
 LPASS_CDC_TX_MACRO_DAPM_ENUM_EXT(tx_smic0, LPASS_CDC_TX_INP_MUX_ADC_MUX0_CFG0,
 			0, smic_mux_text, snd_soc_dapm_get_enum_double,
@@ -1686,7 +1752,6 @@ LPASS_CDC_TX_MACRO_DAPM_ENUM_EXT(tx_smic7, LPASS_CDC_TX_INP_MUX_ADC_MUX7_CFG0,
 			0, smic_mux_text, snd_soc_dapm_get_enum_double,
 			lpass_cdc_tx_macro_put_dec_enum);
 
-#ifdef CONFIG_BOLERO_VER_4P0
 static const char * const psel_mux_text[] = {
 	"PORT0", "PORT1", "PORT2", "PORT3", "PORT4"
 };
@@ -1707,7 +1772,6 @@ LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_psel_mux6, LPASS_CDC_TX_INP_MUX_ADC_MUX6_CFG2,
 			0, psel_mux_text);
 LPASS_CDC_TX_MACRO_DAPM_ENUM(tx_psel_mux7, LPASS_CDC_TX_INP_MUX_ADC_MUX7_CFG2,
 			0, psel_mux_text);
-#endif
 
 static const char * const dec_mode_mux_text[] = {
 	"ADC_DEFAULT", "ADC_LOW_PWR", "ADC_HIGH_PERF",
@@ -1783,7 +1847,7 @@ static const struct snd_kcontrol_new tx_aif3_cap_mixer[] = {
 			lpass_cdc_tx_macro_tx_mixer_get, lpass_cdc_tx_macro_tx_mixer_put),
 };
 
-static const struct snd_soc_dapm_widget lpass_cdc_tx_macro_dapm_widgets[] = {
+static const struct snd_soc_dapm_widget lpass_cdc_tx_macro_common_widgets[] = {
 	SND_SOC_DAPM_AIF_OUT("TX_AIF1 CAP", "TX_AIF1 Capture", 0,
 		SND_SOC_NOPM, LPASS_CDC_TX_MACRO_AIF1_CAP, 0),
 
@@ -1814,35 +1878,6 @@ static const struct snd_soc_dapm_widget lpass_cdc_tx_macro_dapm_widgets[] = {
 	LPASS_CDC_TX_MACRO_DAPM_MUX("TX DMIC MUX6", 0, tx_dmic6),
 	LPASS_CDC_TX_MACRO_DAPM_MUX("TX DMIC MUX7", 0, tx_dmic7),
 
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX0", 0, tx_smic0),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX1", 0, tx_smic1),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX2", 0, tx_smic2),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX3", 0, tx_smic3),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX4", 0, tx_smic4),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX5", 0, tx_smic5),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX6", 0, tx_smic6),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX7", 0, tx_smic7),
-
-#ifdef CONFIG_BOLERO_VER_4P0
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX0", 0, tx_wsa_mux0),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX1", 0, tx_wsa_mux1),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX2", 0, tx_wsa_mux2),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX3", 0, tx_wsa_mux3),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX4", 0, tx_wsa_mux4),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX5", 0, tx_wsa_mux5),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX6", 0, tx_wsa_mux6),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX7", 0, tx_wsa_mux7),
-
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX0", 0, tx_psel_mux0),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX1", 0, tx_psel_mux1),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX2", 0, tx_psel_mux2),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX3", 0, tx_psel_mux3),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX4", 0, tx_psel_mux4),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX5", 0, tx_psel_mux5),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX6", 0, tx_psel_mux6),
-	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX7", 0, tx_psel_mux7),
-#endif
-
 	SND_SOC_DAPM_SUPPLY("TX MIC BIAS1", SND_SOC_NOPM, 0, 0,
 		lpass_cdc_tx_macro_enable_micbias,
 		SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
@@ -1864,6 +1899,97 @@ static const struct snd_soc_dapm_widget lpass_cdc_tx_macro_dapm_widgets[] = {
 	SND_SOC_DAPM_ADC("TX DMIC7", NULL, SND_SOC_NOPM, 0, 0),
 
 	SND_SOC_DAPM_INPUT("TX SWR_INPUT"),
+
+	SND_SOC_DAPM_SUPPLY_S("TX_MCLK", 0, SND_SOC_NOPM, 0, 0,
+	lpass_cdc_tx_macro_mclk_event, SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
+};
+
+static const struct snd_soc_dapm_widget lpass_cdc_tx_macro_dapm_widgets_v4[] = {
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX0", 0, tx_smic0_v4),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX1", 0, tx_smic1_v4),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX2", 0, tx_smic2_v4),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX3", 0, tx_smic3_v4),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX4", 0, tx_smic4_v4),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX5", 0, tx_smic5_v4),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX6", 0, tx_smic6_v4),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX7", 0, tx_smic7_v4),
+
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX0", 0, tx_wsa_mux0),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX1", 0, tx_wsa_mux1),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX2", 0, tx_wsa_mux2),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX3", 0, tx_wsa_mux3),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX4", 0, tx_wsa_mux4),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX5", 0, tx_wsa_mux5),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX6", 0, tx_wsa_mux6),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX WSA MUX7", 0, tx_wsa_mux7),
+
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX0", 0, tx_psel_mux0),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX1", 0, tx_psel_mux1),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX2", 0, tx_psel_mux2),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX3", 0, tx_psel_mux3),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX4", 0, tx_psel_mux4),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX5", 0, tx_psel_mux5),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX6", 0, tx_psel_mux6),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX PORT SEL MUX7", 0, tx_psel_mux7),
+
+	SND_SOC_DAPM_MUX_E("TX DEC0 MUX", SND_SOC_NOPM,
+			   LPASS_CDC_TX_MACRO_DEC0, 0,
+			   &tx_dec0_v4_mux, lpass_cdc_tx_macro_enable_dec,
+			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
+
+	SND_SOC_DAPM_MUX_E("TX DEC1 MUX", SND_SOC_NOPM,
+			   LPASS_CDC_TX_MACRO_DEC1, 0,
+			   &tx_dec1_v4_mux, lpass_cdc_tx_macro_enable_dec,
+			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
+
+	SND_SOC_DAPM_MUX_E("TX DEC2 MUX", SND_SOC_NOPM,
+			   LPASS_CDC_TX_MACRO_DEC2, 0,
+			   &tx_dec2_v4_mux, lpass_cdc_tx_macro_enable_dec,
+			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
+
+	SND_SOC_DAPM_MUX_E("TX DEC3 MUX", SND_SOC_NOPM,
+			   LPASS_CDC_TX_MACRO_DEC3, 0,
+			   &tx_dec3_v4_mux, lpass_cdc_tx_macro_enable_dec,
+			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
+
+	SND_SOC_DAPM_MUX_E("TX DEC4 MUX", SND_SOC_NOPM,
+			   LPASS_CDC_TX_MACRO_DEC4, 0,
+			   &tx_dec4_v4_mux, lpass_cdc_tx_macro_enable_dec,
+			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
+
+	SND_SOC_DAPM_MUX_E("TX DEC5 MUX", SND_SOC_NOPM,
+			   LPASS_CDC_TX_MACRO_DEC5, 0,
+			   &tx_dec5_v4_mux, lpass_cdc_tx_macro_enable_dec,
+			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
+
+	SND_SOC_DAPM_MUX_E("TX DEC6 MUX", SND_SOC_NOPM,
+			   LPASS_CDC_TX_MACRO_DEC6, 0,
+			   &tx_dec6_v4_mux, lpass_cdc_tx_macro_enable_dec,
+			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
+
+	SND_SOC_DAPM_MUX_E("TX DEC7 MUX", SND_SOC_NOPM,
+			   LPASS_CDC_TX_MACRO_DEC7, 0,
+			   &tx_dec7_v4_mux, lpass_cdc_tx_macro_enable_dec,
+			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
+};
+
+static const struct snd_soc_dapm_widget lpass_cdc_tx_macro_dapm_widgets[] = {
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX0", 0, tx_smic0),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX1", 0, tx_smic1),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX2", 0, tx_smic2),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX3", 0, tx_smic3),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX4", 0, tx_smic4),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX5", 0, tx_smic5),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX6", 0, tx_smic6),
+	LPASS_CDC_TX_MACRO_DAPM_MUX("TX SMIC MUX7", 0, tx_smic7),
 
 	SND_SOC_DAPM_MUX_E("TX DEC0 MUX", SND_SOC_NOPM,
 			   LPASS_CDC_TX_MACRO_DEC0, 0,
@@ -1912,13 +2038,9 @@ static const struct snd_soc_dapm_widget lpass_cdc_tx_macro_dapm_widgets[] = {
 			   &tx_dec7_mux, lpass_cdc_tx_macro_enable_dec,
 			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
 			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
-
-	SND_SOC_DAPM_SUPPLY_S("TX_MCLK", 0, SND_SOC_NOPM, 0, 0,
-	lpass_cdc_tx_macro_mclk_event, SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
 };
 
-#ifdef CONFIG_BOLERO_VER_4P0
-static const struct snd_soc_dapm_route tx_audio_map[] = {
+static const struct snd_soc_dapm_route tx_audio_map_v4[] = {
 	{"TX_AIF1 CAP", NULL, "TX_MCLK"},
 	{"TX_AIF2 CAP", NULL, "TX_MCLK"},
 	{"TX_AIF3 CAP", NULL, "TX_MCLK"},
@@ -2253,7 +2375,7 @@ static const struct snd_soc_dapm_route tx_audio_map[] = {
 	{"TX DMIC MUX7", "DMIC6", "TX DMIC6"},
 	{"TX DMIC MUX7", "DMIC7", "TX DMIC7"},
 };
-#else
+
 static const struct snd_soc_dapm_route tx_audio_map[] = {
 	{"TX_AIF1 CAP", NULL, "TX_MCLK"},
 	{"TX_AIF2 CAP", NULL, "TX_MCLK"},
@@ -2491,7 +2613,6 @@ static const struct snd_soc_dapm_route tx_audio_map[] = {
 	{"TX SMIC MUX7", "SWR_MIC10", "TX SWR_INPUT"},
 	{"TX SMIC MUX7", "SWR_MIC11", "TX SWR_INPUT"},
 };
-#endif
 
 static const struct snd_kcontrol_new lpass_cdc_tx_macro_snd_controls[] = {
 	SOC_SINGLE_S8_TLV("TX_DEC0 Volume",
@@ -2688,16 +2809,34 @@ static int lpass_cdc_tx_macro_init(struct snd_soc_component *component)
 	}
 #endif
 	tx_priv->version = lpass_cdc_get_version(tx_dev);
-	ret = snd_soc_dapm_new_controls(dapm, lpass_cdc_tx_macro_dapm_widgets,
-				ARRAY_SIZE(lpass_cdc_tx_macro_dapm_widgets));
+	ret = snd_soc_dapm_new_controls(dapm, lpass_cdc_tx_macro_common_widgets,
+				ARRAY_SIZE(lpass_cdc_tx_macro_common_widgets));
 	if (ret < 0) {
-		dev_err(tx_dev, "%s: Failed to add controls, ret=%d\n",
+		dev_err(tx_dev, "%s: Failed to add common controls, ret=%d\n",
 			__func__, ret);
 		return ret;
 	}
 
-	ret = snd_soc_dapm_add_routes(dapm, tx_audio_map,
-				ARRAY_SIZE(tx_audio_map));
+	if (tx_priv->version == LPASS_CDC_VERSION_4_0) {
+		ret = snd_soc_dapm_new_controls(dapm, lpass_cdc_tx_macro_dapm_widgets_v4,
+					ARRAY_SIZE(lpass_cdc_tx_macro_dapm_widgets_v4));
+	} else {
+		ret = snd_soc_dapm_new_controls(dapm, lpass_cdc_tx_macro_dapm_widgets,
+					ARRAY_SIZE(lpass_cdc_tx_macro_dapm_widgets));
+	}
+	if (ret < 0) {
+		dev_err(tx_dev, "%s: Failed to add version-specific controls, ret=%d\n",
+			__func__, ret);
+		return ret;
+	}
+
+	if (tx_priv->version == LPASS_CDC_VERSION_4_0) {
+		ret = snd_soc_dapm_add_routes(dapm, tx_audio_map_v4,
+					ARRAY_SIZE(tx_audio_map_v4));
+	} else {
+		ret = snd_soc_dapm_add_routes(dapm, tx_audio_map,
+					ARRAY_SIZE(tx_audio_map));
+	}
 	if (ret < 0) {
 		dev_err(tx_dev, "%s: Failed to add routes, ret=%d\n",
 			__func__, ret);

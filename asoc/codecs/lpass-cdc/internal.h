@@ -110,7 +110,7 @@ struct lpass_cdc_priv {
 
 struct regmap *lpass_cdc_regmap_init(struct device *dev,
 				  const struct regmap_config *config);
-int lpass_cdc_get_macro_id(bool va_no_dec_flag, u16 reg);
+int lpass_cdc_get_macro_id(bool va_no_dec_flag, u16 reg, u32 version);
 
 extern const struct regmap_config lpass_cdc_regmap_config;
 extern u8 *lpass_cdc_reg_access[MAX_MACRO];

@@ -335,6 +335,7 @@ struct lpass_cdc_wsa2_macro_priv {
 	bool wsa2_2ch_dma_enable;
 	bool wsa2_hap_vi_dec_enable;
 	bool wsa2_pcm_hapt_enable;
+	u32 version;
 };
 
 static struct snd_soc_dai_driver lpass_cdc_wsa2_macro_dai[];
@@ -3862,37 +3863,37 @@ static int lpass_cdc_wsa2_macro_init(struct snd_soc_component *component)
 		return -EINVAL;
 	}
 
-#ifdef CONFIG_BOLERO_VER_4P0
-	ret = snd_soc_dapm_new_controls(dapm, lpass_cdc_wsa2_macro_v4_dapm_widgets,
-					ARRAY_SIZE(lpass_cdc_wsa2_macro_v4_dapm_widgets));
-	if (ret < 0) {
-		dev_err(wsa2_dev, "%s: Failed to add controls for wsa2_v4\n", __func__);
-		return ret;
+	if (wsa2_priv->version == LPASS_CDC_VERSION_4_0) {
+		ret = snd_soc_dapm_new_controls(dapm, lpass_cdc_wsa2_macro_v4_dapm_widgets,
+						ARRAY_SIZE(lpass_cdc_wsa2_macro_v4_dapm_widgets));
+		if (ret < 0) {
+			dev_err(wsa2_dev, "%s: Failed to add controls for wsa2_v4\n", __func__);
+			return ret;
+		}
+	} else {
+		ret = snd_soc_dapm_new_controls(dapm, lpass_cdc_wsa2_macro_dapm_widgets,
+						ARRAY_SIZE(lpass_cdc_wsa2_macro_dapm_widgets));
+		if (ret < 0) {
+			dev_err(wsa2_dev, "%s: Failed to add controls\n", __func__);
+			return ret;
+		}
 	}
-#else
-	ret = snd_soc_dapm_new_controls(dapm, lpass_cdc_wsa2_macro_dapm_widgets,
-					ARRAY_SIZE(lpass_cdc_wsa2_macro_dapm_widgets));
-	if (ret < 0) {
-		dev_err(wsa2_dev, "%s: Failed to add controls\n", __func__);
-		return ret;
-	}
-#endif
 
-#ifdef CONFIG_BOLERO_VER_4P0
-	ret = snd_soc_dapm_add_routes(dapm, wsa2_v4_audio_map,
-					ARRAY_SIZE(wsa2_v4_audio_map));
-	if (ret < 0) {
-		dev_err(wsa2_dev, "%s: Failed to add routes for wsa2_v4\n", __func__);
-		return ret;
+	if (wsa2_priv->version == LPASS_CDC_VERSION_4_0) {
+		ret = snd_soc_dapm_add_routes(dapm, wsa2_v4_audio_map,
+						ARRAY_SIZE(wsa2_v4_audio_map));
+		if (ret < 0) {
+			dev_err(wsa2_dev, "%s: Failed to add routes for wsa2_v4\n", __func__);
+			return ret;
+		}
+	} else {
+		ret = snd_soc_dapm_add_routes(dapm, wsa2_audio_map,
+						ARRAY_SIZE(wsa2_audio_map));
+		if (ret < 0) {
+			dev_err(wsa2_dev, "%s: Failed to add routes\n", __func__);
+			return ret;
+		}
 	}
-#else
-	ret = snd_soc_dapm_add_routes(dapm, wsa2_audio_map,
-					ARRAY_SIZE(wsa2_audio_map));
-	if (ret < 0) {
-		dev_err(wsa2_dev, "%s: Failed to add routes\n", __func__);
-		return ret;
-	}
-#endif
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
 	ret = snd_soc_dapm_new_widgets(snd_soc_dapm_to_card(dapm));
@@ -3904,14 +3905,14 @@ static int lpass_cdc_wsa2_macro_init(struct snd_soc_component *component)
 		return ret;
 	}
 
-#ifndef CONFIG_BOLERO_VER_4P0
-	ret = snd_soc_add_component_controls(component, lpass_cdc_wsa2_macro_snd_controls,
-				   ARRAY_SIZE(lpass_cdc_wsa2_macro_snd_controls));
-	if (ret < 0) {
-		dev_err(wsa2_dev, "%s: Failed to add snd_ctls\n", __func__);
-		return ret;
+	if (wsa2_priv->version != LPASS_CDC_VERSION_4_0) {
+		ret = snd_soc_add_component_controls(component, lpass_cdc_wsa2_macro_snd_controls,
+					   ARRAY_SIZE(lpass_cdc_wsa2_macro_snd_controls));
+		if (ret < 0) {
+			dev_err(wsa2_dev, "%s: Failed to add snd_ctls\n", __func__);
+			return ret;
+		}
 	}
-#endif
 
 	snd_soc_dapm_ignore_suspend(dapm, "WSA2_AIF1_PCM Playback");
 	snd_soc_dapm_ignore_suspend(dapm, "WSA2_HAPT OUT");
@@ -4152,6 +4153,7 @@ static int lpass_cdc_wsa2_macro_probe(struct platform_device *pdev)
 
 	wsa2_priv->pre_dev_up = true;
 	wsa2_priv->dev = &pdev->dev;
+	wsa2_priv->version = lpass_cdc_get_version(&pdev->dev);
 	ret = of_property_read_u32(pdev->dev.of_node, "reg",
 				   &wsa2_base_addr);
 	if (ret) {
