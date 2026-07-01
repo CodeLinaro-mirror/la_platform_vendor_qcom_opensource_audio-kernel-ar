@@ -496,6 +496,9 @@ int msm_common_snd_hw_params(struct snd_pcm_substream *substream,
 		return ret;
 	}
 
+	if (index == TER_MI2S_TDM_AUXPCM && pdata && pdata->tert_backend_use_senary)
+		index = SEN_MI2S_TDM_AUXPCM;
+
 	if (index >= 0) {
 		mutex_lock(&pdata->lock[index]);
 		if (atomic_read(&pdata->lpass_intf_clk_ref_cnt[index]) == 0) {
@@ -654,6 +657,9 @@ int msm_common_snd_startup(struct snd_pcm_substream *substream)
 	const char *stream_name = rtd->dai_link->stream_name;
 	int index = get_mi2s_tdm_auxpcm_intf_index(stream_name);
 
+	if (index == TER_MI2S_TDM_AUXPCM && pdata && pdata->tert_backend_use_senary)
+		index = SEN_MI2S_TDM_AUXPCM;
+
 	dev_dbg(rtd->card->dev,
 		"%s: substream = %s  stream = %d\n",
 		__func__, substream->name, substream->stream);
@@ -697,6 +703,9 @@ void msm_common_snd_shutdown(struct snd_pcm_substream *substream)
 	int index = get_mi2s_tdm_auxpcm_intf_index(stream_name);
 	struct clk_cfg intf_clk_cfg;
 	unsigned int rate = runtime->rate;
+
+	if (index == TER_MI2S_TDM_AUXPCM && pdata && pdata->tert_backend_use_senary)
+		index = SEN_MI2S_TDM_AUXPCM;
 
 	memset(&intf_clk_cfg, 0, sizeof(struct clk_cfg));
 	pr_debug("%s(): substream = %s  stream = %d\n", __func__,
@@ -933,12 +942,20 @@ int msm_common_snd_init(struct platform_device *pdev, struct snd_soc_card *card)
 		}
 	}
 
+	common_pdata->tert_backend_use_senary = of_property_read_bool(pdev->dev.of_node,
+			"qcom,tert-backend-use-senary");
+
 	common_pdata->mi2s_gpio_p[PRI_MI2S_TDM_AUXPCM] = of_parse_phandle(pdev->dev.of_node,
 			"qcom,pri-mi2s-gpios", 0);
 	common_pdata->mi2s_gpio_p[SEC_MI2S_TDM_AUXPCM] = of_parse_phandle(pdev->dev.of_node,
 			"qcom,sec-mi2s-gpios", 0);
-	common_pdata->mi2s_gpio_p[TER_MI2S_TDM_AUXPCM] = of_parse_phandle(pdev->dev.of_node,
-			"qcom,tert-mi2s-gpios", 0);
+	if (common_pdata->tert_backend_use_senary) {
+		common_pdata->mi2s_gpio_p[TER_MI2S_TDM_AUXPCM] = of_parse_phandle(pdev->dev.of_node,
+				"qcom,sen-mi2s-gpios", 0);
+	} else {
+		common_pdata->mi2s_gpio_p[TER_MI2S_TDM_AUXPCM] = of_parse_phandle(pdev->dev.of_node,
+				"qcom,tert-mi2s-gpios", 0);
+	}
 	common_pdata->mi2s_gpio_p[QUAT_MI2S_TDM_AUXPCM] = of_parse_phandle(pdev->dev.of_node,
 			"qcom,quat-mi2s-gpios", 0);
 	common_pdata->mi2s_gpio_p[QUIN_MI2S_TDM_AUXPCM] = of_parse_phandle(pdev->dev.of_node,

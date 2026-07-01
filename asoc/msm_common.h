@@ -49,6 +49,7 @@ struct msm_common_pdata {
 	uint32_t mi2s_clk_attribute[MI2S_TDM_AUXPCM_MAX];
 	bool is_alsa_qaif_supported;
 	u32 mi2s_audio_intf;
+	bool tert_backend_use_senary;
 };
 
 int snd_card_notify_user(snd_card_status_t card_status);
