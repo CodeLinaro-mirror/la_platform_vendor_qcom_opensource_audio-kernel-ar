@@ -693,6 +693,16 @@ SND_SOC_DAILINK_DEFS(sen_tdm_wsa885x_i2c_rx_virt_c2,
 	DAILINK_COMP_ARRAY(COMP_CODEC("wsa885x_i2c", "wsa885x_dai_drv_virt_c2")),
 	DAILINK_COMP_ARRAY(COMP_PLATFORM("snd-soc-dummy")));
 
+SND_SOC_DAILINK_DEFS(tert_tdm_wsa885x_i2c_rx,
+	DAILINK_COMP_ARRAY(COMP_CPU("snd-soc-dummy-dai")),
+	DAILINK_COMP_ARRAY(COMP_CODEC("wsa885x_i2c", "wsa885x_dai_drv")),
+	DAILINK_COMP_ARRAY(COMP_PLATFORM("snd-soc-dummy")));
+
+SND_SOC_DAILINK_DEFS(tert_tdm_wsa885x_i2c_tx,
+	DAILINK_COMP_ARRAY(COMP_CPU("snd-soc-dummy-dai")),
+	DAILINK_COMP_ARRAY(COMP_DUMMY()),
+	DAILINK_COMP_ARRAY(COMP_PLATFORM("snd-soc-dummy")));
+
 // QAIF CPU DAILINK DEFINITION
 SND_SOC_DAILINK_DEFS(rx_qaif_dma_rx0,
 	DAILINK_COMP_ARRAY(COMP_CPU("CDC DMA RX0")),

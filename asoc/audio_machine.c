@@ -1390,25 +1390,6 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(sec_tdm_tx_0),
 	},
 	{
-		.id = MSM_AUDIO_BE_TERT_TDM_RX_0,
-		.playback_only = 1,
-		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
-			SND_SOC_DPCM_TRIGGER_POST},
-		.ops = &msm_common_be_ops,
-		.ignore_suspend = 1,
-		.ignore_pmdown_time = 1,
-		SND_SOC_DAILINK_REG(tert_tdm_rx_0),
-	},
-	{
-		.id = MSM_AUDIO_BE_TERT_TDM_TX_0,
-		.capture_only = 1,
-		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
-			SND_SOC_DPCM_TRIGGER_POST},
-		.ops = &msm_common_be_ops,
-		.ignore_suspend = 1,
-		SND_SOC_DAILINK_REG(tert_tdm_tx_0),
-	},
-	{
 		.id = MSM_AUDIO_BE_QUAT_TDM_RX_0,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
@@ -1595,6 +1576,28 @@ static struct snd_soc_dai_link wsa885x_tdm_dai_links[] = {
 	},
 };
 
+static struct snd_soc_dai_link wsa885x_tdm_tert_dai_links[] = {
+	{
+		.id = MSM_AUDIO_BE_TERT_TDM_RX_0,
+		.playback_only = 1,
+		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
+			SND_SOC_DPCM_TRIGGER_POST},
+		.ops = &msm_common_be_ops,
+		.ignore_suspend = 1,
+		.ignore_pmdown_time = 1,
+		SND_SOC_DAILINK_REG(tert_tdm_wsa885x_i2c_rx),
+	},
+	{
+		.id = MSM_AUDIO_BE_TERT_TDM_TX_0,
+		.capture_only = 1,
+		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
+			SND_SOC_DPCM_TRIGGER_POST},
+		.ops = &msm_common_be_ops,
+		.ignore_suspend = 1,
+		SND_SOC_DAILINK_REG(tert_tdm_wsa885x_i2c_tx),
+	},
+};
+
 static struct snd_soc_dai_link msm_canoe_dai_links[
 			ARRAY_SIZE(msm_wsa_cdc_dma_be_dai_links) +
 			ARRAY_SIZE(msm_wsa8855_cdc_dma_be_dai_links) +
@@ -1618,7 +1621,8 @@ static struct snd_soc_dai_link msm_canoe_dai_links[
 			ARRAY_SIZE(wsa885x_tdm_dai_links) +
 			ARRAY_SIZE(wsa885x_tdm_qaif_cpu_dai_links) +
 			ARRAY_SIZE(msm_rx_cdc_qaif_cpu_dma_be_dai_links) +
-			ARRAY_SIZE(msm_va_cdc_qaif_cpu_dma_be_dai_links)];
+			ARRAY_SIZE(msm_va_cdc_qaif_cpu_dma_be_dai_links) +
+			ARRAY_SIZE(wsa885x_tdm_tert_dai_links)];
 
 
 static int msm_populate_dai_link_component_of_node(
@@ -1971,7 +1975,13 @@ static struct snd_soc_card *populate_snd_card_dailinks(struct device *dev, int w
 		rc = of_property_read_u32(dev->of_node,
 				"qcom,wsa885x-tdm", &val);
 		if (!rc && val) {
-			if (of_find_property(dev->of_node, "qaif-cpu-supported", NULL)) {
+			if (of_find_property(dev->of_node, "qcom,wsa885x-tdm-tert", NULL)) {
+				dev_dbg(dev, "%s(): WSA885x TDM on Tertiary interface\n", __func__);
+				memcpy(msm_canoe_dai_links + total_links,
+						wsa885x_tdm_tert_dai_links,
+						sizeof(wsa885x_tdm_tert_dai_links));
+				total_links += ARRAY_SIZE(wsa885x_tdm_tert_dai_links);
+			} else if (of_find_property(dev->of_node, "qaif-cpu-supported", NULL)) {
 				dev_dbg(dev, "%s(): qaif CPU driver supported\n", __func__);
 				memcpy(msm_canoe_dai_links + total_links,
 						wsa885x_tdm_qaif_cpu_dai_links,
