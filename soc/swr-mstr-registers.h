@@ -72,64 +72,50 @@
 #define SWRM_MCP_STATUS                           (SWRM_BASE+0x104C)
 #define SWRM_MCP_SLV_STATUS                       (SWRM_BASE+0x1090)
 
-#ifdef CONFIG_SWRM_VER_4P0
-#define SWRM_DP_PORT_CONTROL(n)           (SWRM_BASE+0x1120+0x100*n)
-#define SWRM_DP_PORT_CTRL_BANK(n, m)      (SWRM_BASE+0x1124+0x100*n+0x40*m)
-#define SWRM_DP_PORT_CTRL_2_BANK(n, m)    (SWRM_BASE+0x1128+0x100*n+0x40*m)
-#define SWRM_DP_BLOCK_CTRL_1(n)           (SWRM_BASE+0x112C+0x100*n)
-#define SWRM_DP_BLOCK_CTRL2_BANK(n, m)    (SWRM_BASE+0x1130+0x100*n+0x40*m)
-#define SWRM_DP_PORT_HCTRL_BANK(n, m)     (SWRM_BASE+0x1134+0x100*n+0x40*m)
-#define SWRM_DP_BLOCK_CTRL3_BANK(n, m)    (SWRM_BASE+0x1138+0x100*n+0x40*m)
-#define SWRM_DP_SAMPLECTRL2_BANK(n, m)    (SWRM_BASE+0x113C+0x100*n+0x40*m)
+/*
+ * Base offsets for these DP port/flow-control registers differ between
+ * SWR master 4.0 and pre-4.0 hardware. Callers look up the version-correct
+ * base via REGISTER_ADDRESS(swrm->version_index, SWRM_DP_*_OFFSET) (see the
+ * swrm_registers[][] table in swr-mstr-ctrl.c) and pass it in here together
+ * with the port/bank index, mirroring the offset+stride pattern upstream's
+ * qcom.c uses (SWRM_DPn_PORT_CTRL_BANK(offset, n, m)).
+ */
+#define SWRM_DP_PORT_CONTROL(offset, n)              ((offset)+0x100*(n))
+#define SWRM_DP_PORT_CTRL_BANK(offset, n, m)         ((offset)+0x100*(n)+0x40*(m))
+#define SWRM_DP_PORT_CTRL_2_BANK(offset, n, m)       ((offset)+0x100*(n)+0x40*(m))
+#define SWRM_DP_BLOCK_CTRL_1(offset, n)              ((offset)+0x100*(n))
+#define SWRM_DP_BLOCK_CTRL2_BANK(offset, n, m)       ((offset)+0x100*(n)+0x40*(m))
+#define SWRM_DP_PORT_HCTRL_BANK(offset, n, m)        ((offset)+0x100*(n)+0x40*(m))
+#define SWRM_DP_BLOCK_CTRL3_BANK(offset, n, m)       ((offset)+0x100*(n)+0x40*(m))
+#define SWRM_DP_SAMPLECTRL2_BANK(offset, n, m)       ((offset)+0x100*(n)+0x40*(m))
+#define SWRM_DP_PCM_PORT_CTRL(offset, n)             ((offset)+0x100*(n))
+#define SWRM_DP_FLOW_CTRL_M_VALID_SAMPLE(offset, n)  ((offset)+0x100*(n))
+#define SWRM_DP_FLOW_CTRL_N_REPEAT_PERIOD(offset, n) ((offset)+0x100*(n))
 
+#define SWRM_DOUT_DP_INT_STATUS_V4P0(n)          (SWRM_BASE+0x1100+0x100*n)
+#define SWRM_DOUT_DP_INT_CLEAR_V4P0(n)           (SWRM_BASE+0x1108+0x100*n)
+#define SWRM_DOUT_DP_FEATURES_EN_V4P0(n)         (SWRM_BASE+0x114C+0x100*n)
+#define SWRM_DOUT_DP_SILENCE_TONE_CFG_V4P0(n)    (SWRM_BASE+0x1150+0x100*n)
 
-#define SWRM_DOUT_DP_INT_STATUS(n)          (SWRM_BASE+0x1100+0x100*n)
-#define SWRM_DOUT_DP_INT_CLEAR(n)           (SWRM_BASE+0x1108+0x100*n)
-#define SWRM_DOUT_DP_FEATURES_EN(n)         (SWRM_BASE+0x114C+0x100*n)
-#define SWRM_DOUT_DP_SILENCE_TONE_CFG(n)    (SWRM_BASE+0x1150+0x100*n)
-#define SWRM_DOUT_DP_PCM_PORT_CTRL(n)       (SWRM_BASE+0x1154+0x100*n)
-
-#define SWRM_DIN_DP_INT_STATUS(n)         (SWRM_BASE+0x1100+0x100*n)
-#define SWRM_DIN_DP_INT_CLEAR(n)          (SWRM_BASE+0x1108+0x100*n)
-#define SWRM_DIN_DP_FEATURES_EN(n)        (SWRM_BASE+0x114C+0x100*n)
-#define SWRM_DIN_DP_PCM_PORT_CTRL(n)      (SWRM_BASE+0x1154+0x100*n)
-
-#define SWRM_DP_FLOW_CTRL_M_VALID_SAMPLE(n)	(SWRM_BASE+0x1180+0x100*n)
-#define SWRM_DP_FLOW_CTRL_N_REPEAT_PERIOD(n)    (SWRM_BASE+0x1184+0x100*n)
-#else
-#define SWRM_DP_PORT_CONTROL(n)           (SWRM_BASE+0x1020+0x100*n)
-#define SWRM_DP_PORT_CTRL_BANK(n, m)      (SWRM_BASE+0x1024+0x100*n+0x40*m)
-#define SWRM_DP_PORT_CTRL_2_BANK(n, m)    (SWRM_BASE+0x1028+0x100*n+0x40*m)
-#define SWRM_DP_BLOCK_CTRL_1(n)           (SWRM_BASE+0x102C+0x100*n)
-#define SWRM_DP_BLOCK_CTRL2_BANK(n, m)    (SWRM_BASE+0x1030+0x100*n+0x40*m)
-#define SWRM_DP_PORT_HCTRL_BANK(n, m)     (SWRM_BASE+0x1034+0x100*n+0x40*m)
-#define SWRM_DP_BLOCK_CTRL3_BANK(n, m)    (SWRM_BASE+0x1038+0x100*n+0x40*m)
-#define SWRM_DP_SAMPLECTRL2_BANK(n, m)    (SWRM_BASE+0x103C+0x100*n+0x40*m)
-
+#define SWRM_DIN_DP_INT_STATUS_V4P0(n)         (SWRM_BASE+0x1100+0x100*n)
+#define SWRM_DIN_DP_INT_CLEAR_V4P0(n)          (SWRM_BASE+0x1108+0x100*n)
+#define SWRM_DIN_DP_FEATURES_EN_V4P0(n)        (SWRM_BASE+0x114C+0x100*n)
 
 #define SWRM_DOUT_DP_INT_STATUS(n)          (SWRM_BASE+0x1000+0x100*n)
 #define SWRM_DOUT_DP_INT_CLEAR(n)           (SWRM_BASE+0x1008+0x100*n)
 #define SWRM_DOUT_DP_FEATURES_EN(n)         (SWRM_BASE+0x104C+0x100*n)
 #define SWRM_DOUT_DP_SILENCE_TONE_CFG(n)    (SWRM_BASE+0x1050+0x100*n)
-#define SWRM_DOUT_DP_PCM_PORT_CTRL(n)       (SWRM_BASE+0x1054+0x100*n)
 
 #define SWRM_DIN_DP_INT_STATUS(n)         (SWRM_BASE+0x1000+0x100*n)
 #define SWRM_DIN_DP_INT_CLEAR(n)          (SWRM_BASE+0x1008+0x100*n)
 #define SWRM_DIN_DP_FEATURES_EN(n)        (SWRM_BASE+0x104C+0x100*n)
-#define SWRM_DIN_DP_PCM_PORT_CTRL(n)      (SWRM_BASE+0x1054+0x100*n)
 
-#define SWRM_DP_FLOW_CTRL_M_VALID_SAMPLE(n)     (SWRM_BASE+0x1080+0x100*n)
-#define SWRM_DP_FLOW_CTRL_N_REPEAT_PERIOD(n)    (SWRM_BASE+0x1084+0x100*n)
-#endif
 #define SWRM_DP_PORT_CONTROL__FLOW_MODE_PUSH (0x8)
 #define SWRM_DP_PORT_CONTROL__FLOW_MODE_PULL (0x10)
 #define SWRM_DOUT_DP_PCM_PORT_CTRL__SELF_GEN_SUB_RATE_EN (0x4)
 
-#ifdef CONFIG_SWRM_VER_2P0
-#define SWRM_MAX_REGISTER SWRM_TO_CPU_SW_MESSAGE_READ(2, 2)
-#else
-#define SWRM_MAX_REGISTER SWRM_DIN_DP_PCM_PORT_CTRL(9)
-#endif /* CONFIG_SWRM_VER_2P0 */
+#define SWRM_MAX_REGISTER_V2P0 SWRM_TO_CPU_SW_MESSAGE_READ(2, 2)
+#define SWRM_MAX_REGISTER SWRM_DP_PCM_PORT_CTRL(0x1054, 9)
 
 
 #define SWRM_INTERRUPT_STATUS_SLAVE_PEND_IRQ                    0x1
@@ -165,15 +151,12 @@
 #define SWRM_INTERRUPT_STATUS_SW_INTERRUPT_FROM_CPU2         0x400000
 #define SWRM_INTERRUPT_STATUS_SW_INTERRUPT_FROM_CPU3         0x800000
 
-#ifdef CONFIG_SWRM_VER_4P0
-#define SWRM_COMP_PARAMS_WR_FIFO_DEPTH                       0x0003FC00
-#define SWRM_COMP_PARAMS_RD_FIFO_DEPTH                       0x00FC0000
-#define SWRM_COMP_PARAMS_AUTO_ENUM_SLAVES                    0x0F000000
-#else
+#define SWRM_COMP_PARAMS_WR_FIFO_DEPTH_V4P0                  0x0003FC00
+#define SWRM_COMP_PARAMS_RD_FIFO_DEPTH_V4P0                  0x00FC0000
+#define SWRM_COMP_PARAMS_AUTO_ENUM_SLAVES_V4P0               0x0F000000
 #define SWRM_COMP_PARAMS_WR_FIFO_DEPTH                       0x00007C00
 #define SWRM_COMP_PARAMS_RD_FIFO_DEPTH                       0x000F8000
 #define SWRM_COMP_PARAMS_AUTO_ENUM_SLAVES                    0x00F00000
-#endif
 
 #define SWRM_COMP_FEATURE_CFG_DEFAULT_VAL                    0x06
 #define SWRM_COMP_FEATURE_CFG_DEFAULT_VAL_V1P7               0x406

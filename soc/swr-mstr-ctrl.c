@@ -167,6 +167,17 @@ enum {
 	SWRM_REGISTER_MAX,
 	SWRM_INTERRUPT_MAX,
 	SWRM_INTERRUPT_STATUS_MASK,
+	SWRM_DP_PORT_CONTROL_OFFSET,
+	SWRM_DP_PORT_CTRL_BANK_OFFSET,
+	SWRM_DP_PORT_CTRL_2_BANK_OFFSET,
+	SWRM_DP_BLOCK_CTRL_1_OFFSET,
+	SWRM_DP_BLOCK_CTRL2_BANK_OFFSET,
+	SWRM_DP_PORT_HCTRL_BANK_OFFSET,
+	SWRM_DP_BLOCK_CTRL3_BANK_OFFSET,
+	SWRM_DP_SAMPLECTRL2_BANK_OFFSET,
+	SWRM_DP_PCM_PORT_CTRL_OFFSET,
+	SWRM_DP_FLOW_CTRL_M_VALID_SAMPLE_OFFSET,
+	SWRM_DP_FLOW_CTRL_N_REPEAT_PERIOD_OFFSET,
 	SWRM_REG_MAX
 };
 
@@ -197,10 +208,98 @@ static uint swrm_registers[SWRM_REG_MAX][SWRM_VER_MAX] = {
 	{ 0x030C,	0x0328,		0x5050,		0x5050}, /*SWRM_CMD_FIFO_STATUS*/
 	{ 0x1954,	0x1954,		0x50A8,		0x50A8}, /*SWRM_REGISTER_MAX */
 	{ 0x11,		0x20,		0x17,		0x17  }, /*SWRM_INTERRUPT_MAX */
-	{ 0x1FDFD,	0x1DFDFD,	0x1DFDFD,	0x1DFDFD} /*SWRM_INTERRUPT_STATUS_MASK */
+	{ 0x1FDFD,	0x1DFDFD,	0x1DFDFD,	0x1DFDFD}, /*SWRM_INTERRUPT_STATUS_MASK */
+	{ 0x1020,	0x1020,		0x1020,		0x1120}, /*SWRM_DP_PORT_CONTROL_OFFSET*/
+	{ 0x1024,	0x1024,		0x1024,		0x1124}, /*SWRM_DP_PORT_CTRL_BANK_OFFSET*/
+	{ 0x1028,	0x1028,		0x1028,		0x1128}, /*SWRM_DP_PORT_CTRL_2_BANK_OFFSET*/
+	{ 0x102C,	0x102C,		0x102C,		0x112C}, /*SWRM_DP_BLOCK_CTRL_1_OFFSET*/
+	{ 0x1030,	0x1030,		0x1030,		0x1130}, /*SWRM_DP_BLOCK_CTRL2_BANK_OFFSET*/
+	{ 0x1034,	0x1034,		0x1034,		0x1134}, /*SWRM_DP_PORT_HCTRL_BANK_OFFSET*/
+	{ 0x1038,	0x1038,		0x1038,		0x1138}, /*SWRM_DP_BLOCK_CTRL3_BANK_OFFSET*/
+	{ 0x103C,	0x103C,		0x103C,		0x113C}, /*SWRM_DP_SAMPLECTRL2_BANK_OFFSET*/
+	{ 0x1054,	0x1054,		0x1054,		0x1154}, /*SWRM_DP_PCM_PORT_CTRL_OFFSET*/
+	{ 0x1080,	0x1080,		0x1080,		0x1180}, /*SWRM_DP_FLOW_CTRL_M_VALID_SAMPLE_OFFSET*/
+	{ 0x1084,	0x1084,		0x1084,		0x1184}, /*SWRM_DP_FLOW_CTRL_N_REPEAT_PERIOD_OFFSET*/
 
 };
 
+static inline u32 swrm_dp_port_control(struct swr_mstr_ctrl *swrm, u8 n)
+{
+	return SWRM_DP_PORT_CONTROL(REGISTER_ADDRESS(swrm->version_index,
+				SWRM_DP_PORT_CONTROL_OFFSET), n);
+}
+
+static inline u32 swrm_dp_port_ctrl_bank(struct swr_mstr_ctrl *swrm, u8 n, u8 m)
+{
+	return SWRM_DP_PORT_CTRL_BANK(REGISTER_ADDRESS(swrm->version_index,
+				SWRM_DP_PORT_CTRL_BANK_OFFSET), n, m);
+}
+
+static inline u32 swrm_dp_port_ctrl_2_bank(struct swr_mstr_ctrl *swrm, u8 n, u8 m)
+{
+	return SWRM_DP_PORT_CTRL_2_BANK(REGISTER_ADDRESS(swrm->version_index,
+				SWRM_DP_PORT_CTRL_2_BANK_OFFSET), n, m);
+}
+
+static inline u32 swrm_dp_block_ctrl_1(struct swr_mstr_ctrl *swrm, u8 n)
+{
+	return SWRM_DP_BLOCK_CTRL_1(REGISTER_ADDRESS(swrm->version_index,
+				SWRM_DP_BLOCK_CTRL_1_OFFSET), n);
+}
+
+static inline u32 swrm_dp_block_ctrl2_bank(struct swr_mstr_ctrl *swrm, u8 n, u8 m)
+{
+	return SWRM_DP_BLOCK_CTRL2_BANK(REGISTER_ADDRESS(swrm->version_index,
+				SWRM_DP_BLOCK_CTRL2_BANK_OFFSET), n, m);
+}
+
+static inline u32 swrm_dp_port_hctrl_bank(struct swr_mstr_ctrl *swrm, u8 n, u8 m)
+{
+	return SWRM_DP_PORT_HCTRL_BANK(REGISTER_ADDRESS(swrm->version_index,
+				SWRM_DP_PORT_HCTRL_BANK_OFFSET), n, m);
+}
+
+static inline u32 swrm_dp_block_ctrl3_bank(struct swr_mstr_ctrl *swrm, u8 n, u8 m)
+{
+	return SWRM_DP_BLOCK_CTRL3_BANK(REGISTER_ADDRESS(swrm->version_index,
+				SWRM_DP_BLOCK_CTRL3_BANK_OFFSET), n, m);
+}
+
+static inline u32 swrm_dp_samplectrl2_bank(struct swr_mstr_ctrl *swrm, u8 n, u8 m)
+{
+	return SWRM_DP_SAMPLECTRL2_BANK(REGISTER_ADDRESS(swrm->version_index,
+				SWRM_DP_SAMPLECTRL2_BANK_OFFSET), n, m);
+}
+
+static inline u32 swrm_dout_dp_pcm_port_ctrl(struct swr_mstr_ctrl *swrm, u8 n)
+{
+	return SWRM_DP_PCM_PORT_CTRL(REGISTER_ADDRESS(swrm->version_index,
+				SWRM_DP_PCM_PORT_CTRL_OFFSET), n);
+}
+
+static inline u32 swrm_din_dp_pcm_port_ctrl(struct swr_mstr_ctrl *swrm, u8 n)
+{
+	return SWRM_DP_PCM_PORT_CTRL(REGISTER_ADDRESS(swrm->version_index,
+				SWRM_DP_PCM_PORT_CTRL_OFFSET), n);
+}
+
+static inline u32 swrm_dp_flow_ctrl_m_valid_sample(struct swr_mstr_ctrl *swrm, u8 n)
+{
+	return SWRM_DP_FLOW_CTRL_M_VALID_SAMPLE(REGISTER_ADDRESS(swrm->version_index,
+				SWRM_DP_FLOW_CTRL_M_VALID_SAMPLE_OFFSET), n);
+}
+
+static inline u32 swrm_dp_flow_ctrl_n_repeat_period(struct swr_mstr_ctrl *swrm, u8 n)
+{
+	return SWRM_DP_FLOW_CTRL_N_REPEAT_PERIOD(REGISTER_ADDRESS(swrm->version_index,
+				SWRM_DP_FLOW_CTRL_N_REPEAT_PERIOD_OFFSET), n);
+}
+
+static inline u32 swrm_max_register(struct swr_mstr_ctrl *swrm)
+{
+	return (swrm->version >= SWRM_VERSION_2_0) ? SWRM_MAX_REGISTER_V2P0
+						    : SWRM_MAX_REGISTER;
+}
 
 static u8 swrm_get_clk_div(int mclk_freq, int bus_clk_freq)
 {
@@ -907,16 +1006,16 @@ static int swrm_pcm_port_config(struct swr_mstr_ctrl *swrm, u8 port_num,
 	case SWR_PDM_32:
 		if (swrm->version != SWRM_VERSION_1_7) {
 			if (dir)
-				reg_addr = SWRM_DIN_DP_PCM_PORT_CTRL(port_num);
+				reg_addr = swrm_din_dp_pcm_port_ctrl(swrm, port_num);
 			else
-				reg_addr = SWRM_DOUT_DP_PCM_PORT_CTRL(port_num);
+				reg_addr = swrm_dout_dp_pcm_port_ctrl(swrm, port_num);
 			reg_val = enable ? 0x3 : 0x0;
 			swr_master_write(swrm, reg_addr, reg_val);
 		} else if (stream_type == SWR_PCM) {
 			if (dir)
-				reg_addr = SWRM_DIN_DP_PCM_PORT_CTRL(port_num);
+				reg_addr = swrm_din_dp_pcm_port_ctrl(swrm, port_num);
 			else
-				reg_addr = SWRM_DOUT_DP_PCM_PORT_CTRL(port_num);
+				reg_addr = swrm_dout_dp_pcm_port_ctrl(swrm, port_num);
 			swr_master_write(swrm, reg_addr, enable);
 		}
 		break;
@@ -945,31 +1044,31 @@ static int swrm_pcm_port_config(struct swr_mstr_ctrl *swrm, u8 port_num,
 
 	if (swrm_is_flow_ctrl_needed(mport, swrm->bus_clk) && enable) {
 		/*Flow control pull/push mode. */
-		reg_addr = SWRM_DP_PORT_CONTROL(port_num);
+		reg_addr = swrm_dp_port_control(swrm, port_num);
 		reg_val = swr_master_read(swrm, reg_addr);
 		reg_val |= flow_mode;
 		swr_master_write(swrm, reg_addr, reg_val);
 
 		/*SELF GEN SUBRATE ENABLE*/
-		reg_addr = ((dir) ? SWRM_DIN_DP_PCM_PORT_CTRL(port_num) :
-			SWRM_DOUT_DP_PCM_PORT_CTRL(port_num));
+		reg_addr = ((dir) ? swrm_din_dp_pcm_port_ctrl(swrm, port_num) :
+			swrm_dout_dp_pcm_port_ctrl(swrm, port_num));
 		reg_val = swr_master_read(swrm, reg_addr);
 		reg_val |= SWRM_DOUT_DP_PCM_PORT_CTRL__SELF_GEN_SUB_RATE_EN;
 		swr_master_write(swrm, reg_addr, reg_val);
 
 		/*M VALID SAMPLE*/
-		reg_addr = SWRM_DP_FLOW_CTRL_M_VALID_SAMPLE(port_num);
+		reg_addr = swrm_dp_flow_ctrl_m_valid_sample(swrm, port_num);
 		swr_master_write(swrm, reg_addr, 147);
 		/*N REPEAT PERIOD*/
-		reg_addr = SWRM_DP_FLOW_CTRL_N_REPEAT_PERIOD(port_num);
+		reg_addr = swrm_dp_flow_ctrl_n_repeat_period(swrm, port_num);
 		swr_master_write(swrm, reg_addr, 160);
 	}
 
 	if (!enable) {
 		/* Reset flow control configuration registers to defaults. */
-		swr_master_write(swrm, SWRM_DP_PORT_CONTROL(port_num), 0x0);
-		swr_master_write(swrm, SWRM_DP_FLOW_CTRL_M_VALID_SAMPLE(port_num), 0x1);
-		swr_master_write(swrm, SWRM_DP_FLOW_CTRL_N_REPEAT_PERIOD(port_num), 0x1);
+		swr_master_write(swrm, swrm_dp_port_control(swrm, port_num), 0x0);
+		swr_master_write(swrm, swrm_dp_flow_ctrl_m_valid_sample(swrm, port_num), 0x1);
+		swr_master_write(swrm, swrm_dp_flow_ctrl_n_repeat_period(swrm, port_num), 0x1);
 	}
 	return 0;
 }
@@ -1518,7 +1617,7 @@ static void swrm_disable_ports(struct swr_master *master,
 					bank));
 			dev_dbg(swrm->dev, "%s: mport :%d, reg: 0x%x\n",
 				__func__, i,
-				(SWRM_DP_PORT_CTRL_BANK((i + 1), bank)));
+				(swrm_dp_port_ctrl_bank(swrm, (i + 1), bank)));
 		}
 		value = ((mport->req_ch)
 					<< SWRM_DP_PORT_CTRL_EN_CHAN_SHFT);
@@ -1529,15 +1628,15 @@ static void swrm_disable_ports(struct swr_master *master,
 		value |= (mport->sinterval & 0xFF);
 
 		swr_master_write(swrm,
-				SWRM_DP_PORT_CTRL_BANK((i + 1), bank),
+				swrm_dp_port_ctrl_bank(swrm, (i + 1), bank),
 				value);
 		/* DP_PORT_CTRL holds SI LSB only, so update SI MSB separately. */
 		if (update_sinterval)
-			swr_master_write(swrm, SWRM_DP_SAMPLECTRL2_BANK((i + 1), bank),
+			swr_master_write(swrm, swrm_dp_samplectrl2_bank(swrm, (i + 1), bank),
 					((mport->sinterval >> 8) & 0xFF));
 		dev_dbg(swrm->dev, "%s: mport :%d, reg: 0x%x, val: 0x%x\n",
 			__func__, i,
-			(SWRM_DP_PORT_CTRL_BANK((i + 1), bank)), value);
+			(swrm_dp_port_ctrl_bank(swrm, (i + 1), bank)), value);
 		if (!mport->req_ch)
 			swrm_pcm_port_config(swrm, (i + 1), mport, false);
 	}
@@ -1998,44 +2097,44 @@ static void swrm_copy_data_port_config(struct swr_master *master, u8 bank)
 		value |= (mport->sinterval & 0xFF);
 
 		if (len < SWRM_MAX_PORT_REG) {
-			reg[len] = SWRM_DP_PORT_CTRL_BANK((i + 1), bank);
+			reg[len] = swrm_dp_port_ctrl_bank(swrm, (i + 1), bank);
 			val[len++] = value;
 			dev_dbg(swrm->dev, "%s: mport :%d, reg: 0x%x, val: 0x%x\n",
 				__func__, (i + 1),
-				(SWRM_DP_PORT_CTRL_BANK((i + 1), bank)), value);
+				(swrm_dp_port_ctrl_bank(swrm, (i + 1), bank)), value);
 		}
 
 		if (len < SWRM_MAX_PORT_REG) {
-			reg[len] = SWRM_DP_SAMPLECTRL2_BANK((i + 1), bank);
+			reg[len] = swrm_dp_samplectrl2_bank(swrm, (i + 1), bank);
 			val[len++] = ((mport->sinterval >> 8) & 0xFF);
 		}
 
 		if (len < SWRM_MAX_PORT_REG
 			&& mport->lane_ctrl != SWR_INVALID_PARAM) {
-			reg[len] = SWRM_DP_PORT_CTRL_2_BANK((i + 1), bank);
+			reg[len] = swrm_dp_port_ctrl_2_bank(swrm, (i + 1), bank);
 			val[len++] = mport->lane_ctrl;
 		}
 
 		if (len < SWRM_MAX_PORT_REG
 			&& mport->word_length != SWR_INVALID_PARAM) {
-			reg[len] = SWRM_DP_BLOCK_CTRL_1((i + 1));
+			reg[len] = swrm_dp_block_ctrl_1(swrm, (i + 1));
 			val[len++] = mport->word_length;
 		}
 
 		if (len < SWRM_MAX_PORT_REG
 			&& mport->blk_grp_count != SWR_INVALID_PARAM) {
-			reg[len] = SWRM_DP_BLOCK_CTRL2_BANK((i + 1), bank);
+			reg[len] = swrm_dp_block_ctrl2_bank(swrm, (i + 1), bank);
 			val[len++] = mport->blk_grp_count;
 		}
 
 		if (len < SWRM_MAX_PORT_REG) {
 			if (mport->hstart != SWR_INVALID_PARAM
 				&& mport->hstop != SWR_INVALID_PARAM) {
-				reg[len] = SWRM_DP_PORT_HCTRL_BANK((i + 1), bank);
+				reg[len] = swrm_dp_port_hctrl_bank(swrm, (i + 1), bank);
 				hparams = (mport->hstop << 4) | mport->hstart;
 				val[len++] = hparams;
 			} else {
-				reg[len] = SWRM_DP_PORT_HCTRL_BANK((i + 1), bank);
+				reg[len] = swrm_dp_port_hctrl_bank(swrm, (i + 1), bank);
 				hparams = (SWR_HSTOP_MAX_VAL << 4) | SWR_HSTART_MIN_VAL;
 				val[len++] = hparams;
 			}
@@ -2043,7 +2142,7 @@ static void swrm_copy_data_port_config(struct swr_master *master, u8 bank)
 
 		if (len < SWRM_MAX_PORT_REG
 			&& mport->blk_pack_mode != SWR_INVALID_PARAM) {
-			reg[len] = SWRM_DP_BLOCK_CTRL3_BANK((i + 1), bank);
+			reg[len] = swrm_dp_block_ctrl3_bank(swrm, (i + 1), bank);
 			val[len++] = mport->blk_pack_mode;
 		}
 
@@ -3384,7 +3483,7 @@ static ssize_t swr_mstr_ctrl_proc_read(struct file *filep, char __user *buf,
 
 	i = ((int) *ppos + SWRM_BASE);
 
-	for (; i <= SWRM_MAX_REGISTER; i += 4) {
+	for (; i <= swrm_max_register(swrm); i += 4) {
 
 		/* No registers between SWRM_REG_GAP_START to SWRM_REG_GAP_END */
 		if (i > SWRM_REG_GAP_START && i < SWRM_REG_GAP_END)
@@ -3524,7 +3623,13 @@ static int swrm_probe(struct platform_device *pdev)
 			max_register = REGISTER_ADDRESS(swrm->version_index,
 							SWRM_REGISTER_MAX);
 		} else {
-			max_register = SWRM_MAX_REGISTER;
+			/*
+			 * Actual version isn't known yet (dtsi doesn't
+			 * specify it); it gets corrected later from HW
+			 * once clocks are up. Size for the largest
+			 * register layout so that window covers it.
+			 */
+			max_register = SWRM_MAX_REGISTER_V2P0;
 		}
 		swrm->swrm_dig_base = devm_ioremap(&pdev->dev,
 				swrm->swrm_base_reg, max_register);
@@ -3779,21 +3884,6 @@ static int swrm_probe(struct platform_device *pdev)
 	mutex_lock(&swrm->mlock);
 	swrm_clk_request(swrm, true);
 
-	if (swrm->version >= SWRM_VERSION_4_0) {
-		swrm->rd_fifo_depth = ((swr_master_read(swrm, SWRM_COMP_PARAMS)
-				& SWRM_COMP_PARAMS_RD_FIFO_DEPTH) >> 18);
-		swrm->wr_fifo_depth = ((swr_master_read(swrm, SWRM_COMP_PARAMS)
-				& SWRM_COMP_PARAMS_WR_FIFO_DEPTH) >> 10);
-		swrm->num_auto_enum = ((swr_master_read(swrm, SWRM_COMP_PARAMS)
-				& SWRM_COMP_PARAMS_AUTO_ENUM_SLAVES) >> 24);
-	} else {
-		swrm->rd_fifo_depth = ((swr_master_read(swrm, SWRM_COMP_PARAMS)
-				& SWRM_COMP_PARAMS_RD_FIFO_DEPTH) >> 15);
-		swrm->wr_fifo_depth = ((swr_master_read(swrm, SWRM_COMP_PARAMS)
-				& SWRM_COMP_PARAMS_WR_FIFO_DEPTH) >> 10);
-		swrm->num_auto_enum = ((swr_master_read(swrm, SWRM_COMP_PARAMS)
-				& SWRM_COMP_PARAMS_AUTO_ENUM_SLAVES) >> 20);
-	}
 	swrm_hw_ver = swr_master_read(swrm, SWRM_COMP_HW_VERSION);
 	if (swrm->version != swrm_hw_ver) {
 		dev_info(&pdev->dev,
@@ -3801,6 +3891,22 @@ static int swrm_probe(struct platform_device *pdev)
 			 __func__, swrm->version, swrm_hw_ver);
 		swrm->version = swrm_hw_ver;
 		swrm->version_index = get_version_index(swrm->version);
+	}
+
+	if (swrm->version >= SWRM_VERSION_4_0) {
+		swrm->rd_fifo_depth = ((swr_master_read(swrm, SWRM_COMP_PARAMS)
+				& SWRM_COMP_PARAMS_RD_FIFO_DEPTH_V4P0) >> 18);
+		swrm->wr_fifo_depth = ((swr_master_read(swrm, SWRM_COMP_PARAMS)
+				& SWRM_COMP_PARAMS_WR_FIFO_DEPTH_V4P0) >> 10);
+		swrm->num_auto_enum = ((swr_master_read(swrm, SWRM_COMP_PARAMS)
+				& SWRM_COMP_PARAMS_AUTO_ENUM_SLAVES_V4P0) >> 24);
+	} else {
+		swrm->rd_fifo_depth = ((swr_master_read(swrm, SWRM_COMP_PARAMS)
+				& SWRM_COMP_PARAMS_RD_FIFO_DEPTH) >> 15);
+		swrm->wr_fifo_depth = ((swr_master_read(swrm, SWRM_COMP_PARAMS)
+				& SWRM_COMP_PARAMS_WR_FIFO_DEPTH) >> 10);
+		swrm->num_auto_enum = ((swr_master_read(swrm, SWRM_COMP_PARAMS)
+				& SWRM_COMP_PARAMS_AUTO_ENUM_SLAVES) >> 20);
 	}
 
 	ret = of_property_read_u32(swrm->dev->of_node, "qcom,swr-num-dev",
