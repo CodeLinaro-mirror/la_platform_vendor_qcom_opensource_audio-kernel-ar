@@ -19,22 +19,22 @@ const u16 macro_id_base_offset[MAX_MACRO] = {
 	WSA2_START_OFFSET,
 };
 
-int lpass_cdc_get_macro_id(bool va_no_dec_flag, u16 reg)
+int lpass_cdc_get_macro_id(bool va_no_dec_flag, u16 reg, u32 version)
 {
-	if (reg >= TX_START_OFFSET
-		&& reg <= TX_MAX_OFFSET)
+	u16 tx_max = (version >= LPASS_CDC_VERSION_2_85) ?
+		     TX_MAX_OFFSET_V2P85 : TX_MAX_OFFSET_V2;
+	u16 va_max = (version >= LPASS_CDC_VERSION_2_85) ?
+		     VA_MAX_OFFSET_V2P85 : VA_MAX_OFFSET_V2;
+
+	if (reg >= TX_START_OFFSET && reg <= tx_max)
 		return TX_MACRO;
-	if (reg >= RX_START_OFFSET
-		&& reg <= RX_MAX_OFFSET)
+	if (reg >= RX_START_OFFSET && reg <= RX_MAX_OFFSET)
 		return RX_MACRO;
-	if (reg >= WSA_START_OFFSET
-		&& reg <= WSA_MAX_OFFSET)
+	if (reg >= WSA_START_OFFSET && reg <= WSA_MAX_OFFSET)
 		return WSA_MACRO;
-	if (reg >= WSA2_START_OFFSET
-		&& reg <= WSA2_MAX_OFFSET)
+	if (reg >= WSA2_START_OFFSET && reg <= WSA2_MAX_OFFSET)
 		return WSA2_MACRO;
-	if (reg >= VA_START_OFFSET &&
-		reg <= VA_MAX_OFFSET)
+	if (reg >= VA_START_OFFSET && reg <= va_max)
 		return VA_MACRO;
 
 	return -EINVAL;
@@ -67,7 +67,7 @@ static int regmap_bus_read(void *context, const void *reg, size_t reg_size,
 
 	reg_p = (u16 *)reg;
 	macro_id = lpass_cdc_get_macro_id(priv->va_without_decimation,
-					   reg_p[0]);
+					   reg_p[0], priv->version);
 	if (macro_id < 0 || !priv->macros_supported[macro_id])
 		return 0;
 
@@ -117,7 +117,7 @@ static int regmap_bus_gather_write(void *context,
 
 	reg_p = (u16 *)reg;
 	macro_id = lpass_cdc_get_macro_id(priv->va_without_decimation,
-					reg_p[0]);
+					reg_p[0], priv->version);
 	if (macro_id < 0 || !priv->macros_supported[macro_id])
 		return 0;
 

@@ -287,13 +287,14 @@ static int lpass_cdc_va_macro_mclk_enable(
 		}
 		lpass_cdc_clk_rsc_fs_gen_request(va_priv->dev,
 					      true);
-		if (va_priv->va_mclk_users == 0) {
-			regcache_mark_dirty(regmap);
-			regcache_sync_region(regmap,
-					VA_START_OFFSET,
-					VA_MAX_OFFSET);
-		}
-		va_priv->va_mclk_users++;
+			if (va_priv->va_mclk_users == 0) {
+				regcache_mark_dirty(regmap);
+				regcache_sync_region(regmap,
+						VA_START_OFFSET,
+						va_priv->version >= LPASS_CDC_VERSION_2_85 ?
+						VA_MAX_OFFSET_V2P85 : VA_MAX_OFFSET_V2);
+			}
+			va_priv->va_mclk_users++;
 	} else {
 		if (va_priv->va_mclk_users <= 0) {
 			dev_err_ratelimited(va_priv->dev, "%s: clock already disabled\n",
@@ -1054,9 +1055,7 @@ static int lpass_cdc_va_macro_enable_dec(struct snd_soc_dapm_widget *w,
 	u16 adc_mux_reg = 0;
 	u16 adc_mux0_reg = 0;
 	u16 tx_fs_reg = 0;
-#ifdef CONFIG_BOLERO_VER_2P85
 	u16 adapt_ctrl = 0;
-#endif
 	struct device *va_dev = NULL;
 	struct lpass_cdc_va_macro_priv *va_priv = NULL;
 	int hpf_delay = LPASS_CDC_VA_TX_DMIC_HPF_DELAY_MS;
@@ -1085,10 +1084,8 @@ static int lpass_cdc_va_macro_enable_dec(struct snd_soc_dapm_widget *w,
 			LPASS_CDC_VA_MACRO_ADC_MUX_CFG_OFFSET * decimator;
 	tx_fs_reg = LPASS_CDC_VA_TX0_TX_PATH_CTL +
 				LPASS_CDC_VA_MACRO_TX_PATH_OFFSET * decimator;
-#ifdef CONFIG_BOLERO_VER_2P85
 	adapt_ctrl = LPASS_VA_CDC_ADPT0_ADPT_CTRL +
 			LPASS_CDC_VA_MACRO_TX_PATH_OFFSET * decimator;
-#endif
 	va_priv->pcm_rate[decimator] = (snd_soc_component_read(component,
 				tx_fs_reg) & 0x0F);
 
@@ -1102,10 +1099,9 @@ static int lpass_cdc_va_macro_enable_dec(struct snd_soc_dapm_widget *w,
 			LPASS_CDC_VA_MACRO_ADC_MODE_CFG0_SHIFT);
 		break;
 	case SND_SOC_DAPM_POST_PMU:
-#ifdef CONFIG_BOLERO_VER_2P85
-		//Disable adapt block
-		snd_soc_component_update_bits(component, adapt_ctrl, 0xFF, 0x00);
-#endif
+		/* Disable ADAPT block for LPASS version 2p85 and above. */
+		if (va_priv->version >= LPASS_CDC_VERSION_2_85)
+			snd_soc_component_update_bits(component, adapt_ctrl, 0xFF, 0x00);
 		/* Enable TX CLK */
 		snd_soc_component_update_bits(component,
 				tx_vol_ctl_reg, 0x20, 0x20);
@@ -1626,15 +1622,22 @@ static const struct snd_kcontrol_new name##_mux = \
 #define LPASS_CDC_VA_MACRO_DAPM_MUX(name, shift, kctl) \
 		SND_SOC_DAPM_MUX(name, SND_SOC_NOPM, shift, 0, &kctl##_mux)
 
-#ifdef CONFIG_BOLERO_VER_4P0
-static const char * const adc_mux_text[] = {
+static const char * const adc_mux_text_v4[] = {
 	"MSM_DMIC", "SWR_MIC", "RX_SWR_MIC"
 };
-#else
+
 static const char * const adc_mux_text[] = {
 	"MSM_DMIC", "SWR_MIC"
 };
-#endif
+
+LPASS_CDC_VA_MACRO_DAPM_ENUM(va_dec0_v4, LPASS_CDC_VA_INP_MUX_ADC_MUX0_CFG1,
+		   0, adc_mux_text_v4);
+LPASS_CDC_VA_MACRO_DAPM_ENUM(va_dec1_v4, LPASS_CDC_VA_INP_MUX_ADC_MUX1_CFG1,
+		   0, adc_mux_text_v4);
+LPASS_CDC_VA_MACRO_DAPM_ENUM(va_dec2_v4, LPASS_CDC_VA_INP_MUX_ADC_MUX2_CFG1,
+		   0, adc_mux_text_v4);
+LPASS_CDC_VA_MACRO_DAPM_ENUM(va_dec3_v4, LPASS_CDC_VA_INP_MUX_ADC_MUX3_CFG1,
+		   0, adc_mux_text_v4);
 
 LPASS_CDC_VA_MACRO_DAPM_ENUM(va_dec0, LPASS_CDC_VA_INP_MUX_ADC_MUX0_CFG1,
 		   0, adc_mux_text);
@@ -1666,18 +1669,32 @@ LPASS_CDC_VA_MACRO_DAPM_ENUM_EXT(va_dmic3, LPASS_CDC_VA_INP_MUX_ADC_MUX3_CFG0,
 			4, dmic_mux_text, snd_soc_dapm_get_enum_double,
 			lpass_cdc_va_macro_put_dec_enum);
 
-#ifdef CONFIG_BOLERO_VER_4P0
-static const char * const smic_mux_text[] = {
+static const char * const smic_mux_text_v4[] = {
 	"ZERO", "SWR_MIC0", "SWR_MIC1", "SWR_MIC2", "SWR_MIC3",
 	"SWR_MIC4", "SWR_MIC5", "SWR_MIC6", "SWR_MIC7",
 };
-#else
+
 static const char * const smic_mux_text[] = {
 	"ZERO", "SWR_MIC0", "SWR_MIC1", "SWR_MIC2", "SWR_MIC3",
 	"SWR_MIC4", "SWR_MIC5", "SWR_MIC6", "SWR_MIC7",
 	"SWR_MIC8", "SWR_MIC9", "SWR_MIC10", "SWR_MIC11"
 };
-#endif
+
+LPASS_CDC_VA_MACRO_DAPM_ENUM_EXT(va_smic0_v4, LPASS_CDC_VA_INP_MUX_ADC_MUX0_CFG0,
+			0, smic_mux_text_v4, snd_soc_dapm_get_enum_double,
+			lpass_cdc_va_macro_put_dec_enum);
+
+LPASS_CDC_VA_MACRO_DAPM_ENUM_EXT(va_smic1_v4, LPASS_CDC_VA_INP_MUX_ADC_MUX1_CFG0,
+			0, smic_mux_text_v4, snd_soc_dapm_get_enum_double,
+			lpass_cdc_va_macro_put_dec_enum);
+
+LPASS_CDC_VA_MACRO_DAPM_ENUM_EXT(va_smic2_v4, LPASS_CDC_VA_INP_MUX_ADC_MUX2_CFG0,
+			0, smic_mux_text_v4, snd_soc_dapm_get_enum_double,
+			lpass_cdc_va_macro_put_dec_enum);
+
+LPASS_CDC_VA_MACRO_DAPM_ENUM_EXT(va_smic3_v4, LPASS_CDC_VA_INP_MUX_ADC_MUX3_CFG0,
+			0, smic_mux_text_v4, snd_soc_dapm_get_enum_double,
+			lpass_cdc_va_macro_put_dec_enum);
 
 LPASS_CDC_VA_MACRO_DAPM_ENUM_EXT(va_smic0, LPASS_CDC_VA_INP_MUX_ADC_MUX0_CFG0,
 			0, smic_mux_text, snd_soc_dapm_get_enum_double,
@@ -1695,7 +1712,6 @@ LPASS_CDC_VA_MACRO_DAPM_ENUM_EXT(va_smic3, LPASS_CDC_VA_INP_MUX_ADC_MUX3_CFG0,
 			0, smic_mux_text, snd_soc_dapm_get_enum_double,
 			lpass_cdc_va_macro_put_dec_enum);
 
-#ifdef CONFIG_BOLERO_VER_4P0
 static const char * const psel_mux_text[] = {
 	"PORT0", "PORT1", "PORT2", "PORT3", "PORT4"
 };
@@ -1708,7 +1724,6 @@ LPASS_CDC_VA_MACRO_DAPM_ENUM(va_psel_mux2, LPASS_CDC_VA_INP_MUX_ADC_MUX2_CFG2,
 			0, psel_mux_text);
 LPASS_CDC_VA_MACRO_DAPM_ENUM(va_psel_mux3, LPASS_CDC_VA_INP_MUX_ADC_MUX3_CFG2,
 			0, psel_mux_text);
-#endif
 
 
 static const struct snd_kcontrol_new va_aif1_cap_mixer[] = {
@@ -1744,7 +1759,7 @@ static const struct snd_kcontrol_new va_aif3_cap_mixer[] = {
 			lpass_cdc_va_macro_tx_mixer_get, lpass_cdc_va_macro_tx_mixer_put),
 };
 
-static const struct snd_soc_dapm_widget lpass_cdc_va_macro_dapm_widgets[] = {
+static const struct snd_soc_dapm_widget lpass_cdc_va_macro_common_widgets[] = {
 	SND_SOC_DAPM_AIF_OUT_E("VA_AIF1 CAP", "VA_AIF1 Capture", 0,
 		SND_SOC_NOPM, LPASS_CDC_VA_MACRO_AIF1_CAP, 0,
 		lpass_cdc_va_macro_enable_tx, SND_SOC_DAPM_POST_PMU |
@@ -1777,18 +1792,6 @@ static const struct snd_soc_dapm_widget lpass_cdc_va_macro_dapm_widgets[] = {
 	LPASS_CDC_VA_MACRO_DAPM_MUX("VA DMIC MUX2", 0, va_dmic2),
 	LPASS_CDC_VA_MACRO_DAPM_MUX("VA DMIC MUX3", 0, va_dmic3),
 
-	LPASS_CDC_VA_MACRO_DAPM_MUX("VA SMIC MUX0", 0, va_smic0),
-	LPASS_CDC_VA_MACRO_DAPM_MUX("VA SMIC MUX1", 0, va_smic1),
-	LPASS_CDC_VA_MACRO_DAPM_MUX("VA SMIC MUX2", 0, va_smic2),
-	LPASS_CDC_VA_MACRO_DAPM_MUX("VA SMIC MUX3", 0, va_smic3),
-
-#ifdef CONFIG_BOLERO_VER_4P0
-	LPASS_CDC_VA_MACRO_DAPM_MUX("VA PORT SEL MUX0", 0, va_psel_mux0),
-	LPASS_CDC_VA_MACRO_DAPM_MUX("VA PORT SEL MUX1", 0, va_psel_mux1),
-	LPASS_CDC_VA_MACRO_DAPM_MUX("VA PORT SEL MUX2", 0, va_psel_mux2),
-	LPASS_CDC_VA_MACRO_DAPM_MUX("VA PORT SEL MUX3", 0, va_psel_mux3),
-#endif
-
 	SND_SOC_DAPM_INPUT("VA SWR_INPUT"),
 
 	SND_SOC_DAPM_SUPPLY("VA MIC BIAS", SND_SOC_NOPM, 0, 0,
@@ -1811,6 +1814,55 @@ static const struct snd_soc_dapm_widget lpass_cdc_va_macro_dapm_widgets[] = {
 
 	SND_SOC_DAPM_ADC("VA DMIC7", NULL, SND_SOC_NOPM, 0, 0),
 
+	SND_SOC_DAPM_SUPPLY_S("VA_MCLK", -1, SND_SOC_NOPM, 0, 0,
+			      lpass_cdc_va_macro_mclk_event,
+			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
+
+	SND_SOC_DAPM_SUPPLY_S("VA_SWR_PWR", 0, SND_SOC_NOPM, 0, 0, NULL,
+				SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
+
+	SND_SOC_DAPM_SUPPLY_S("VA_SWR_CLK", -1, SND_SOC_NOPM, 0, 0, NULL,
+				SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
+};
+
+static const struct snd_soc_dapm_widget lpass_cdc_va_macro_dapm_widgets_v4[] = {
+	LPASS_CDC_VA_MACRO_DAPM_MUX("VA SMIC MUX0", 0, va_smic0_v4),
+	LPASS_CDC_VA_MACRO_DAPM_MUX("VA SMIC MUX1", 0, va_smic1_v4),
+	LPASS_CDC_VA_MACRO_DAPM_MUX("VA SMIC MUX2", 0, va_smic2_v4),
+	LPASS_CDC_VA_MACRO_DAPM_MUX("VA SMIC MUX3", 0, va_smic3_v4),
+
+	LPASS_CDC_VA_MACRO_DAPM_MUX("VA PORT SEL MUX0", 0, va_psel_mux0),
+	LPASS_CDC_VA_MACRO_DAPM_MUX("VA PORT SEL MUX1", 0, va_psel_mux1),
+	LPASS_CDC_VA_MACRO_DAPM_MUX("VA PORT SEL MUX2", 0, va_psel_mux2),
+	LPASS_CDC_VA_MACRO_DAPM_MUX("VA PORT SEL MUX3", 0, va_psel_mux3),
+
+	SND_SOC_DAPM_MUX_E("VA DEC0 MUX", SND_SOC_NOPM, LPASS_CDC_VA_MACRO_DEC0, 0,
+			   &va_dec0_v4_mux, lpass_cdc_va_macro_enable_dec,
+			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
+
+	SND_SOC_DAPM_MUX_E("VA DEC1 MUX", SND_SOC_NOPM, LPASS_CDC_VA_MACRO_DEC1, 0,
+			   &va_dec1_v4_mux, lpass_cdc_va_macro_enable_dec,
+			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
+
+	SND_SOC_DAPM_MUX_E("VA DEC2 MUX", SND_SOC_NOPM, LPASS_CDC_VA_MACRO_DEC2, 0,
+			   &va_dec2_v4_mux, lpass_cdc_va_macro_enable_dec,
+			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
+
+	SND_SOC_DAPM_MUX_E("VA DEC3 MUX", SND_SOC_NOPM, LPASS_CDC_VA_MACRO_DEC3, 0,
+			   &va_dec3_v4_mux, lpass_cdc_va_macro_enable_dec,
+			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
+};
+
+static const struct snd_soc_dapm_widget lpass_cdc_va_macro_dapm_widgets[] = {
+	LPASS_CDC_VA_MACRO_DAPM_MUX("VA SMIC MUX0", 0, va_smic0),
+	LPASS_CDC_VA_MACRO_DAPM_MUX("VA SMIC MUX1", 0, va_smic1),
+	LPASS_CDC_VA_MACRO_DAPM_MUX("VA SMIC MUX2", 0, va_smic2),
+	LPASS_CDC_VA_MACRO_DAPM_MUX("VA SMIC MUX3", 0, va_smic3),
+
 	SND_SOC_DAPM_MUX_E("VA DEC0 MUX", SND_SOC_NOPM, LPASS_CDC_VA_MACRO_DEC0, 0,
 			   &va_dec0_mux, lpass_cdc_va_macro_enable_dec,
 			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
@@ -1830,21 +1882,9 @@ static const struct snd_soc_dapm_widget lpass_cdc_va_macro_dapm_widgets[] = {
 			   &va_dec3_mux, lpass_cdc_va_macro_enable_dec,
 			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
 			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
-
-	SND_SOC_DAPM_SUPPLY_S("VA_MCLK", -1, SND_SOC_NOPM, 0, 0,
-			      lpass_cdc_va_macro_mclk_event,
-			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
-
-	SND_SOC_DAPM_SUPPLY_S("VA_SWR_PWR", 0, SND_SOC_NOPM, 0, 0, NULL,
-				SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
-
-	SND_SOC_DAPM_SUPPLY_S("VA_SWR_CLK", -1, SND_SOC_NOPM, 0, 0, NULL,
-				SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
-
 };
 
-#ifdef CONFIG_BOLERO_VER_4P0
-static const struct snd_soc_dapm_route va_audio_map[] = {
+static const struct snd_soc_dapm_route va_audio_map_v4[] = {
 	{"VA_AIF1 CAP", NULL, "VA_MCLK"},
 	{"VA_AIF2 CAP", NULL, "VA_MCLK"},
 	{"VA_AIF3 CAP", NULL, "VA_MCLK"},
@@ -1990,7 +2030,7 @@ static const struct snd_soc_dapm_route va_audio_map[] = {
 	{"VA SWR_INPUT", NULL, "VA_SWR_CLK"},
 
 };
-#else
+
 static const struct snd_soc_dapm_route va_audio_map[] = {
 	{"VA_AIF1 CAP", NULL, "VA_MCLK"},
 	{"VA_AIF2 CAP", NULL, "VA_MCLK"},
@@ -2120,7 +2160,6 @@ static const struct snd_soc_dapm_route va_audio_map[] = {
 	{"VA SWR_INPUT", NULL, "VA_SWR_CLK"},
 
 };
-#endif
 
 static const char * const dec_mode_mux_text[] = {
 	"ADC_DEFAULT", "ADC_LOW_PWR", "ADC_HIGH_PERF",
@@ -2234,16 +2273,36 @@ static int lpass_cdc_va_macro_init(struct snd_soc_component *component)
 	va_priv->version = lpass_cdc_get_version(va_dev);
 
 	ret = snd_soc_dapm_new_controls(dapm,
-			lpass_cdc_va_macro_dapm_widgets,
-			ARRAY_SIZE(lpass_cdc_va_macro_dapm_widgets));
+			lpass_cdc_va_macro_common_widgets,
+			ARRAY_SIZE(lpass_cdc_va_macro_common_widgets));
 	if (ret < 0) {
-		dev_err(va_dev, "%s: Failed to add controls\n",
+		dev_err(va_dev, "%s: Failed to add common controls\n",
 			__func__);
 		return ret;
 	}
 
-	ret = snd_soc_dapm_add_routes(dapm, va_audio_map,
-				ARRAY_SIZE(va_audio_map));
+	if (va_priv->version == LPASS_CDC_VERSION_4_0) {
+		ret = snd_soc_dapm_new_controls(dapm,
+				lpass_cdc_va_macro_dapm_widgets_v4,
+				ARRAY_SIZE(lpass_cdc_va_macro_dapm_widgets_v4));
+	} else {
+		ret = snd_soc_dapm_new_controls(dapm,
+				lpass_cdc_va_macro_dapm_widgets,
+				ARRAY_SIZE(lpass_cdc_va_macro_dapm_widgets));
+	}
+	if (ret < 0) {
+		dev_err(va_dev, "%s: Failed to add version-specific controls\n",
+			__func__);
+		return ret;
+	}
+
+	if (va_priv->version == LPASS_CDC_VERSION_4_0) {
+		ret = snd_soc_dapm_add_routes(dapm, va_audio_map_v4,
+					ARRAY_SIZE(va_audio_map_v4));
+	} else {
+		ret = snd_soc_dapm_add_routes(dapm, va_audio_map,
+					ARRAY_SIZE(va_audio_map));
+	}
 	if (ret < 0) {
 		dev_err(va_dev, "%s: Failed to add routes\n",
 			__func__);

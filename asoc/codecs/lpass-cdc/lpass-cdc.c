@@ -913,6 +913,12 @@ static ssize_t lpass_cdc_version_read(struct snd_info_entry *entry,
 	case LPASS_CDC_VERSION_2_6:
 		len = snprintf(buffer, sizeof(buffer), "LPASS-CDC_2_6\n");
 		break;
+	case LPASS_CDC_VERSION_2_85:
+		len = snprintf(buffer, sizeof(buffer), "LPASS-CDC_2_85\n");
+		break;
+	case LPASS_CDC_VERSION_4_0:
+		len = snprintf(buffer, sizeof(buffer), "LPASS-CDC_4_0\n");
+		break;
 	default:
 		len = snprintf(buffer, sizeof(buffer), "VER_UNDEFINED\n");
 	}
@@ -1223,6 +1229,10 @@ static int lpass_cdc_soc_codec_probe(struct snd_soc_component *component)
 		priv->version = LPASS_CDC_VERSION_2_5;
 	if ((core_id_0 == 0x02) && (core_id_1 == 0x0F) && (core_id_2 == 0x60 || core_id_2 == 0x61))
 		priv->version = LPASS_CDC_VERSION_2_6;
+	if ((core_id_0 == 0x02) && (core_id_1 == 0x0F) && (core_id_2 == 0x85 || core_id_2 == 0x80))
+		priv->version = LPASS_CDC_VERSION_2_85;
+	if (core_id_0 == 0x04)
+		priv->version = LPASS_CDC_VERSION_4_0;
 
 	/* call init for supported macros */
 	for (macro_idx = START_MACRO; macro_idx < MAX_MACRO; macro_idx++) {
@@ -1457,8 +1467,10 @@ static int lpass_cdc_probe(struct platform_device *pdev)
 	ret = of_property_read_u32(pdev->dev.of_node,
 				"qcom,lpass-cdc-version", &priv->version);
 	if (ret) {
-		dev_dbg(&pdev->dev, "%s:lpass_cdc version not specified\n",
+		dev_err_ratelimited(&pdev->dev, "%s:lpass_cdc version not specified, "
+					"setting LPASS_CDC_VERSION_2_6 as a fallback\n",
 			__func__);
+		priv->version = LPASS_CDC_VERSION_2_6;
 		ret = 0;
 	}
 

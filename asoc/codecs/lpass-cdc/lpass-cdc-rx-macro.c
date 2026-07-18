@@ -547,9 +547,8 @@ struct lpass_cdc_rx_macro_priv {
 	int8_t rx0_gain_val;
 	int8_t rx1_gain_val;
 	int pcm_select_users;
-#ifdef CONFIG_BOLERO_VER_4P0
 	char __iomem *rx0_datahub_ch0;
-#endif
+	u32 version;
 };
 
 static struct snd_soc_dai_driver lpass_cdc_rx_macro_dai[];
@@ -1409,7 +1408,6 @@ exit:
 	return ret;
 }
 
-#ifdef CONFIG_BOLERO_VER_4P0
 static int lpass_cdc_rx_macro_aif6_event(struct snd_soc_dapm_widget *w,
 			       struct snd_kcontrol *kcontrol, int event)
 {
@@ -1441,7 +1439,6 @@ static int lpass_cdc_rx_macro_aif6_event(struct snd_soc_dapm_widget *w,
 	}
 	return 0;
 }
-#endif
 
 static int lpass_cdc_rx_macro_mclk_event(struct snd_soc_dapm_widget *w,
 			       struct snd_kcontrol *kcontrol, int event)
@@ -2865,22 +2862,22 @@ static int lpass_cdc_rx_macro_enable_interp_clk(struct snd_soc_component *compon
 			lpass_cdc_rx_macro_config_classh(component, rx_priv,
 						interp_idx, event);
 			/*select PCM path and swr clk is 9.6MHz*/
-#ifdef CONFIG_BOLERO_VER_4P0
-		if (rx_priv->is_pcm_enabled && interp_idx != INTERP_AUX) {
-			if (rx_priv->pcm_select_users == 0)
-				snd_soc_component_update_bits(component,
-					LPASS_CDC_RX_TOP_SWR_CTRL, 0x10, 0x10);
-			++rx_priv->pcm_select_users;
+		if (rx_priv->version == LPASS_CDC_VERSION_4_0) {
+			if (rx_priv->is_pcm_enabled && interp_idx != INTERP_AUX) {
+				if (rx_priv->pcm_select_users == 0)
+					snd_soc_component_update_bits(component,
+						LPASS_CDC_RX_TOP_SWR_CTRL, 0x10, 0x10);
+				++rx_priv->pcm_select_users;
+			}
+		} else {
+			if (rx_priv->is_pcm_enabled && !rx_priv->is_native_on &&
+					interp_idx != INTERP_AUX) {
+				if (rx_priv->pcm_select_users == 0)
+					snd_soc_component_update_bits(component,
+						LPASS_CDC_RX_TOP_SWR_CTRL, 0x02, 0x02);
+				++rx_priv->pcm_select_users;
+			}
 		}
-#else
-		if (rx_priv->is_pcm_enabled && !rx_priv->is_native_on &&
-				interp_idx != INTERP_AUX) {
-			if (rx_priv->pcm_select_users == 0)
-				snd_soc_component_update_bits(component,
-					LPASS_CDC_RX_TOP_SWR_CTRL, 0x02, 0x02);
-			++rx_priv->pcm_select_users;
-		}
-#endif
 			lpass_cdc_notify_wcd_rx_clk(rx_dev, rx_priv->is_native_on);
 		}
 		rx_priv->main_clk_users[interp_idx]++;
@@ -2894,28 +2891,28 @@ static int lpass_cdc_rx_macro_enable_interp_clk(struct snd_soc_component *compon
 			snd_soc_component_update_bits(component, main_reg,
 					0x10, 0x10);
 			/*Unselect PCM path*/
-#ifdef CONFIG_BOLERO_VER_4P0
-		if (rx_priv->is_pcm_enabled && interp_idx != INTERP_AUX) {
-			if (rx_priv->pcm_select_users == 1)
-				snd_soc_component_update_bits(component,
-					LPASS_CDC_RX_TOP_SWR_CTRL, 0x10, 0x00);
+		if (rx_priv->version == LPASS_CDC_VERSION_4_0) {
+			if (rx_priv->is_pcm_enabled && interp_idx != INTERP_AUX) {
+				if (rx_priv->pcm_select_users == 1)
+					snd_soc_component_update_bits(component,
+						LPASS_CDC_RX_TOP_SWR_CTRL, 0x10, 0x00);
 
-			--rx_priv->pcm_select_users;
-			if (rx_priv->pcm_select_users < 0)
-				rx_priv->pcm_select_users = 0;
-		}
-#else
-		if (rx_priv->is_pcm_enabled && !rx_priv->is_native_on &&
-				interp_idx != INTERP_AUX) {
-			if (rx_priv->pcm_select_users == 1)
-				snd_soc_component_update_bits(component,
-					LPASS_CDC_RX_TOP_SWR_CTRL, 0x02, 0x00);
+				--rx_priv->pcm_select_users;
+				if (rx_priv->pcm_select_users < 0)
+					rx_priv->pcm_select_users = 0;
+			}
+		} else {
+			if (rx_priv->is_pcm_enabled && !rx_priv->is_native_on &&
+					interp_idx != INTERP_AUX) {
+				if (rx_priv->pcm_select_users == 1)
+					snd_soc_component_update_bits(component,
+						LPASS_CDC_RX_TOP_SWR_CTRL, 0x02, 0x00);
 
-			--rx_priv->pcm_select_users;
-			if (rx_priv->pcm_select_users < 0)
-				rx_priv->pcm_select_users = 0;
+				--rx_priv->pcm_select_users;
+				if (rx_priv->pcm_select_users < 0)
+					rx_priv->pcm_select_users = 0;
+			}
 		}
-#endif
 			/* Clk Disable */
 			snd_soc_component_update_bits(component, dsm_reg,
 						0x01, 0x00);
@@ -4000,16 +3997,6 @@ static const struct snd_soc_dapm_widget lpass_cdc_rx_macro_dapm_widgets[] = {
 	SND_SOC_DAPM_AIF_IN("RX AIF5 PB", "RX_MACRO_AIF5 Playback", 0,
 		SND_SOC_NOPM, 0, 0),
 
-#ifdef CONFIG_BOLERO_VER_4P0
-	SND_SOC_DAPM_AIF_IN_E("RX AIF6 PB", "RX_MACRO_AIF6 Playback", 0,
-		SND_SOC_NOPM, 0, 0,
-		lpass_cdc_rx_macro_aif6_event,
-		SND_SOC_DAPM_PRE_PMU),
-#else
-	SND_SOC_DAPM_AIF_IN("RX AIF6 PB", "RX_MACRO_AIF6 Playback", 0,
-		SND_SOC_NOPM, 0, 0),
-#endif
-
 	LPASS_CDC_RX_MACRO_DAPM_MUX("RX_MACRO RX0 MUX", LPASS_CDC_RX_MACRO_RX0, lpass_cdc_rx_macro_rx0),
 	LPASS_CDC_RX_MACRO_DAPM_MUX("RX_MACRO RX1 MUX", LPASS_CDC_RX_MACRO_RX1, lpass_cdc_rx_macro_rx1),
 	LPASS_CDC_RX_MACRO_DAPM_MUX("RX_MACRO RX2 MUX", LPASS_CDC_RX_MACRO_RX2, lpass_cdc_rx_macro_rx2),
@@ -4139,6 +4126,18 @@ static const struct snd_soc_dapm_widget lpass_cdc_rx_macro_dapm_widgets[] = {
 
 	SND_SOC_DAPM_SUPPLY_S("RX_MCLK", 0, SND_SOC_NOPM, 0, 0,
 	lpass_cdc_rx_macro_mclk_event, SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
+};
+
+static const struct snd_soc_dapm_widget lpass_cdc_rx_macro_v4_dapm_widgets[] = {
+	SND_SOC_DAPM_AIF_IN_E("RX AIF6 PB", "RX_MACRO_AIF6 Playback", 0,
+		SND_SOC_NOPM, 0, 0,
+		lpass_cdc_rx_macro_aif6_event,
+		SND_SOC_DAPM_PRE_PMU),
+};
+
+static const struct snd_soc_dapm_widget lpass_cdc_rx_macro_legacy_dapm_widgets[] = {
+	SND_SOC_DAPM_AIF_IN("RX AIF6 PB", "RX_MACRO_AIF6 Playback", 0,
+		SND_SOC_NOPM, 0, 0),
 };
 
 static const struct snd_soc_dapm_route rx_audio_map[] = {
@@ -4644,6 +4643,19 @@ static int lpass_cdc_rx_macro_init(struct snd_soc_component *component)
 		dev_err(rx_dev, "%s: failed to add controls\n", __func__);
 		return ret;
 	}
+
+	if (rx_priv->version == LPASS_CDC_VERSION_4_0) {
+		ret = snd_soc_dapm_new_controls(dapm, lpass_cdc_rx_macro_v4_dapm_widgets,
+						ARRAY_SIZE(lpass_cdc_rx_macro_v4_dapm_widgets));
+	} else {
+		ret = snd_soc_dapm_new_controls(dapm, lpass_cdc_rx_macro_legacy_dapm_widgets,
+						ARRAY_SIZE(lpass_cdc_rx_macro_legacy_dapm_widgets));
+	}
+	if (ret < 0) {
+		dev_err(rx_dev, "%s: failed to add version-specific controls\n", __func__);
+		return ret;
+	}
+
 	ret = snd_soc_dapm_add_routes(dapm, rx_audio_map,
 					ARRAY_SIZE(rx_audio_map));
 	if (ret < 0) {
@@ -4851,6 +4863,7 @@ static int lpass_cdc_rx_macro_probe(struct platform_device *pdev)
 
 	rx_priv->pre_dev_up = true;
 	rx_priv->dev = &pdev->dev;
+	rx_priv->version = lpass_cdc_get_version(&pdev->dev);
 	ret = of_property_read_u32(pdev->dev.of_node, "reg",
 				   &rx_base_addr);
 	if (ret) {
@@ -4945,7 +4958,6 @@ static int lpass_cdc_rx_macro_probe(struct platform_device *pdev)
 
 	rx_priv->is_aux_hpf_on = 1;
 
-#ifdef CONFIG_BOLERO_VER_4P0
 	/* Check if DT property for RX0 DATA HUB CH0 physical address exists */
 	if (of_find_property(pdev->dev.of_node, "qcom,rx0-datahub-ch0-addr", NULL)) {
 		u32 rx0_datahub_addr = 0;
@@ -4968,8 +4980,7 @@ static int lpass_cdc_rx_macro_probe(struct platform_device *pdev)
 
 		dev_dbg(&pdev->dev, "%s: rx0_datahub_ch0 mapped at physical addr 0x%x\n",
 			__func__, rx0_datahub_addr);
-		}
-#endif
+	}
 
 	dev_set_drvdata(&pdev->dev, rx_priv);
 	mutex_init(&rx_priv->mclk_lock);

@@ -42,7 +42,6 @@ static const struct reg_default lpass_cdc_defaults[] = {
 	{ LPASS_CDC_TX_INP_MUX_ADC_MUX6_CFG1, 0x00},
 	{ LPASS_CDC_TX_INP_MUX_ADC_MUX7_CFG0, 0x00},
 	{ LPASS_CDC_TX_INP_MUX_ADC_MUX7_CFG1, 0x00},
-#ifdef CONFIG_BOLERO_VER_4P0
 	{ LPASS_CDC_TX_INP_MUX_ADC_MUX0_CFG2, 0x00},
 	{ LPASS_CDC_TX_INP_MUX_ADC_MUX1_CFG2, 0x00},
 	{ LPASS_CDC_TX_INP_MUX_ADC_MUX2_CFG2, 0x00},
@@ -51,7 +50,6 @@ static const struct reg_default lpass_cdc_defaults[] = {
 	{ LPASS_CDC_TX_INP_MUX_ADC_MUX5_CFG2, 0x00},
 	{ LPASS_CDC_TX_INP_MUX_ADC_MUX6_CFG2, 0x00},
 	{ LPASS_CDC_TX_INP_MUX_ADC_MUX7_CFG2, 0x00},
-#endif
 	{ LPASS_CDC_TX_ANC0_CLK_RESET_CTL, 0x00},
 	{ LPASS_CDC_TX_ANC0_MODE_1_CTL, 0x00},
 	{ LPASS_CDC_TX_ANC0_MODE_2_CTL, 0x00},
@@ -149,7 +147,6 @@ static const struct reg_default lpass_cdc_defaults[] = {
 	{ LPASS_CDC_TX7_TX_PATH_SEC4, 0x20},
 	{ LPASS_CDC_TX7_TX_PATH_SEC5, 0x00},
 	{ LPASS_CDC_TX7_TX_PATH_SEC6, 0x00},
-#ifdef CONFIG_BOLERO_VER_2P85
 	{ LPASS_CDC_TX0_TX_PATH_CFG1, 0x1B},
 	{ LPASS_CDC_TX1_TX_PATH_CFG1, 0x1B},
 	{ LPASS_CDC_TX2_TX_PATH_CFG1, 0x1B},
@@ -294,16 +291,6 @@ static const struct reg_default lpass_cdc_defaults[] = {
 	{ LPASS_TX_CDC_ADPT7_DBG_PDM_RATE_CTRL_0, 0x45},
 	{ LPASS_TX_CDC_ADPT7_DBG_PDM_RATE_CTRL_1, 0x01},
 	{ LPASS_TX_CDC_ADPT7_SPARE0, 0x00},
-#else
-	{ LPASS_CDC_TX0_TX_PATH_CFG1, 0x0B},
-	{ LPASS_CDC_TX1_TX_PATH_CFG1, 0x0B},
-	{ LPASS_CDC_TX2_TX_PATH_CFG1, 0x0B},
-	{ LPASS_CDC_TX3_TX_PATH_CFG1, 0x0B},
-	{ LPASS_CDC_TX4_TX_PATH_CFG1, 0x0B},
-	{ LPASS_CDC_TX5_TX_PATH_CFG1, 0x0B},
-	{ LPASS_CDC_TX6_TX_PATH_CFG1, 0x0B},
-	{ LPASS_CDC_TX7_TX_PATH_CFG1, 0x0B},
-#endif
 
 	/* RX Macro */
 	{ LPASS_CDC_RX_TOP_TOP_CFG0, 0x00},
@@ -337,14 +324,12 @@ static const struct reg_default lpass_cdc_defaults[] = {
 	{ LPASS_CDC_RX_TOP_I2S_CLK, 0x0C},
 	{ LPASS_CDC_RX_TOP_I2S_RESET, 0x00},
 	{ LPASS_CDC_RX_TOP_I2S_MUX, 0x00},
-#ifdef CONFIG_BOLERO_VER_4P0
 	{ LPASS_CDC_RX_TOP_SWR_MIC0_CTL, 0x4},
 	{ LPASS_CDC_RX_TOP_SWR_MIC1_CTL, 0x4},
 	{ LPASS_CDC_RX_TOP_SWR_MIC2_CTL, 0x4},
 	{ LPASS_CDC_RX_TOP_SWR_MIC3_CTL, 0x4},
 	{ LPASS_CDC_RX_TOP_SWR_MIC4_CTL, 0x4},
 	{ LPASS_CDC_RX_TOP_SWR_MIC5_CTL, 0x4},
-#endif
 	{ LPASS_CDC_RX_CLK_RST_CTRL_MCLK_CONTROL, 0x00},
 	{ LPASS_CDC_RX_CLK_RST_CTRL_FS_CNT_CONTROL, 0x00},
 	{ LPASS_CDC_RX_CLK_RST_CTRL_SWR_CONTROL, 0x00},
@@ -699,7 +684,6 @@ static const struct reg_default lpass_cdc_defaults[] = {
 	{ LPASS_CDC_WSA_CLK_RST_CTRL_MCLK_CONTROL, 0x00},
 	{ LPASS_CDC_WSA_CLK_RST_CTRL_FS_CNT_CONTROL, 0x00},
 	{ LPASS_CDC_WSA_CLK_RST_CTRL_SWR_CONTROL, 0x00},
-#ifndef CONFIG_BOLERO_VER_4P0
 	{ LPASS_CDC_WSA_TOP_TOP_CFG0, 0x00},
 	{ LPASS_CDC_WSA_TOP_TOP_CFG1, 0x00},
 	{ LPASS_CDC_WSA_TOP_FREQ_MCLK, 0x00},
@@ -998,7 +982,6 @@ static const struct reg_default lpass_cdc_defaults[] = {
 	{ LPASS_CDC_WSA_PBR_CFG21, 0x00},
 	{ LPASS_CDC_WSA_PBR_CFG22, 0x00},
 	{ LPASS_CDC_WSA_PBR_CFG23, 0x00},
-#endif
 
 	/* VA macro */
 	{ LPASS_CDC_VA_CLK_RST_CTRL_MCLK_CONTROL, 0x00},
@@ -1035,7 +1018,6 @@ static const struct reg_default lpass_cdc_defaults[] = {
 	{ LPASS_CDC_VA_INP_MUX_ADC_MUX2_CFG1, 0x00},
 	{ LPASS_CDC_VA_INP_MUX_ADC_MUX3_CFG0, 0x00},
 	{ LPASS_CDC_VA_INP_MUX_ADC_MUX3_CFG1, 0x00},
-#ifdef CONFIG_BOLERO_VER_4P0
 	{ LPASS_CDC_VA_INP_MUX_ADC_MUX4_CFG0, 0x00},
 	{ LPASS_CDC_VA_INP_MUX_ADC_MUX4_CFG1, 0x00},
 	{ LPASS_CDC_VA_INP_MUX_ADC_MUX5_CFG0, 0x00},
@@ -1052,7 +1034,6 @@ static const struct reg_default lpass_cdc_defaults[] = {
 	{ LPASS_CDC_VA_INP_MUX_ADC_MUX5_CFG2, 0x00},
 	{ LPASS_CDC_VA_INP_MUX_ADC_MUX6_CFG2, 0x00},
 	{ LPASS_CDC_VA_INP_MUX_ADC_MUX7_CFG2, 0x00},
-#endif
 	{ LPASS_CDC_VA_TX0_TX_PATH_CTL, 0x04},
 	{ LPASS_CDC_VA_TX0_TX_PATH_CFG0, 0x10},
 	{ LPASS_CDC_VA_TX0_TX_PATH_CFG1, 0x0B},
@@ -1098,7 +1079,6 @@ static const struct reg_default lpass_cdc_defaults[] = {
 	{ LPASS_CDC_VA_TX3_TX_PATH_SEC4, 0x20},
 	{ LPASS_CDC_VA_TX3_TX_PATH_SEC5, 0x00},
 	{ LPASS_CDC_VA_TX3_TX_PATH_SEC6, 0x00},
-#ifdef CONFIG_BOLERO_VER_2P85
 	{ LPASS_VA_CDC_ADPT0_ADPT_CTRL, 0x51},
 	{ LPASS_VA_CDC_ADPT0_ADPT_GAIN_0, 0x11},
 	{ LPASS_VA_CDC_ADPT0_ADPT_GAIN_1, 0x01},
@@ -1159,13 +1139,11 @@ static const struct reg_default lpass_cdc_defaults[] = {
 	{ LPASS_VA_CDC_ADPT3_DBG_PDM_RATE_CTRL_0, 0x45},
 	{ LPASS_VA_CDC_ADPT3_DBG_PDM_RATE_CTRL_1, 0x01},
 	{ LPASS_VA_CDC_ADPT3_SPARE0, 0x00},
-#endif
 
 	/* WSA2 Macro */
 	{ LPASS_CDC_WSA2_CLK_RST_CTRL_MCLK_CONTROL, 0x00},
 	{ LPASS_CDC_WSA2_CLK_RST_CTRL_FS_CNT_CONTROL, 0x00},
 	{ LPASS_CDC_WSA2_CLK_RST_CTRL_SWR_CONTROL, 0x00},
-#ifndef CONFIG_BOLERO_VER_4P0
 	{ LPASS_CDC_WSA2_TOP_TOP_CFG0, 0x00},
 	{ LPASS_CDC_WSA2_TOP_TOP_CFG1, 0x00},
 	{ LPASS_CDC_WSA2_TOP_FREQ_MCLK, 0x00},
@@ -1464,8 +1442,38 @@ static const struct reg_default lpass_cdc_defaults[] = {
 	{ LPASS_CDC_WSA2_PBR_CFG21, 0x00},
 	{ LPASS_CDC_WSA2_PBR_CFG22, 0x00},
 	{ LPASS_CDC_WSA2_PBR_CFG23, 0x00},
-#endif
 };
+
+static bool lpass_cdc_is_applicable_2p8(unsigned int reg, u32 version, int macro_id)
+{
+	if (version < LPASS_CDC_VERSION_2_85 && macro_id == TX_MACRO) {
+		if (reg > TX_MAX_OFFSET_V2)
+			return false;
+
+		switch (reg) {
+		case LPASS_TX_TX_INP_MUX_ADC_MUX0_CFG2:
+		case LPASS_TX_TX_INP_MUX_ADC_MUX1_CFG2:
+		case LPASS_TX_TX_INP_MUX_ADC_MUX2_CFG2:
+		case LPASS_TX_TX_INP_MUX_ADC_MUX3_CFG2:
+		case LPASS_TX_TX_INP_MUX_ADC_MUX4_CFG2:
+		case LPASS_TX_TX_INP_MUX_ADC_MUX5_CFG2:
+		case LPASS_TX_TX_INP_MUX_ADC_MUX6_CFG2:
+		case LPASS_TX_TX_INP_MUX_ADC_MUX7_CFG2:
+		case LPASS_CDC_TX0_TX_PATH_CFG2:
+		case LPASS_CDC_TX1_TX_PATH_CFG2:
+		case LPASS_CDC_TX2_TX_PATH_CFG2:
+		case LPASS_CDC_TX3_TX_PATH_CFG2:
+		case LPASS_CDC_TX4_TX_PATH_CFG2:
+		case LPASS_CDC_TX5_TX_PATH_CFG2:
+		case LPASS_CDC_TX6_TX_PATH_CFG2:
+		case LPASS_CDC_TX7_TX_PATH_CFG2:
+			return false;
+		default:
+			break;
+		}
+	}
+	return true;
+}
 
 static bool lpass_cdc_is_readable_register(struct device *dev,
 					unsigned int reg)
@@ -1479,23 +1487,25 @@ static bool lpass_cdc_is_readable_register(struct device *dev,
 		return false;
 
 	macro_id = lpass_cdc_get_macro_id(priv->va_without_decimation,
-				       reg);
+					  reg, priv->version);
 	if (macro_id < 0 || !priv->macros_supported[macro_id])
 		return false;
 
-#ifdef CONFIG_BOLERO_VER_4P0
-	if (macro_id == WSA_MACRO || macro_id == WSA2_MACRO)
-	{
-		switch (reg) {
-		case LPASS_CDC_WSA2_CLK_RST_CTRL_MCLK_CONTROL:
-		case LPASS_CDC_WSA2_CLK_RST_CTRL_FS_CNT_CONTROL:
-		case LPASS_CDC_WSA2_CLK_RST_CTRL_SWR_CONTROL:
-			return true;
-		default:
-			return false;
+	if (!lpass_cdc_is_applicable_2p8(reg, priv->version, macro_id))
+		return false;
+
+	if (priv->version == LPASS_CDC_VERSION_4_0) {
+		if (macro_id == WSA_MACRO || macro_id == WSA2_MACRO) {
+			switch (reg) {
+			case LPASS_CDC_WSA2_CLK_RST_CTRL_MCLK_CONTROL:
+			case LPASS_CDC_WSA2_CLK_RST_CTRL_FS_CNT_CONTROL:
+			case LPASS_CDC_WSA2_CLK_RST_CTRL_SWR_CONTROL:
+				return true;
+			default:
+				return false;
+			}
 		}
 	}
-#endif
 
 	reg_tbl = lpass_cdc_reg_access[macro_id];
 	reg_offset = (reg - macro_id_base_offset[macro_id])/4;
@@ -1518,23 +1528,25 @@ static bool lpass_cdc_is_writeable_register(struct device *dev,
 		return false;
 
 	macro_id = lpass_cdc_get_macro_id(priv->va_without_decimation,
-				       reg);
+					  reg, priv->version);
 	if (macro_id < 0 || !priv->macros_supported[macro_id])
 		return false;
 
-#ifdef CONFIG_BOLERO_VER_4P0
-	if (macro_id == WSA_MACRO || macro_id == WSA2_MACRO)
-	{
-		switch (reg) {
-		case LPASS_CDC_WSA2_CLK_RST_CTRL_MCLK_CONTROL:
-		case LPASS_CDC_WSA2_CLK_RST_CTRL_FS_CNT_CONTROL:
-		case LPASS_CDC_WSA2_CLK_RST_CTRL_SWR_CONTROL:
-			return true;
-		default:
-			return false;
+	if (!lpass_cdc_is_applicable_2p8(reg, priv->version, macro_id))
+		return false;
+
+	if (priv->version == LPASS_CDC_VERSION_4_0) {
+		if (macro_id == WSA_MACRO || macro_id == WSA2_MACRO) {
+			switch (reg) {
+			case LPASS_CDC_WSA2_CLK_RST_CTRL_MCLK_CONTROL:
+			case LPASS_CDC_WSA2_CLK_RST_CTRL_FS_CNT_CONTROL:
+			case LPASS_CDC_WSA2_CLK_RST_CTRL_SWR_CONTROL:
+				return true;
+			default:
+				return false;
+			}
 		}
 	}
-#endif
 
 	reg_tbl = lpass_cdc_reg_access[macro_id];
 	reg_offset = (reg - macro_id_base_offset[macro_id])/4;
@@ -1548,6 +1560,8 @@ static bool lpass_cdc_is_writeable_register(struct device *dev,
 static bool lpass_cdc_is_volatile_register(struct device *dev,
 					unsigned int reg)
 {
+	struct lpass_cdc_priv *priv = dev_get_drvdata(dev);
+
 	/* Update volatile list for rx/tx macros */
 	switch (reg) {
 	case LPASS_CDC_VA_TOP_CSR_CORE_ID_0:
@@ -1564,7 +1578,7 @@ static bool lpass_cdc_is_volatile_register(struct device *dev,
 	case LPASS_CDC_TX_TOP_CSR_SWR_MIC5_CTL:
 	case LPASS_CDC_TX_TOP_CSR_SWR_MIC0_CTL:
 	case LPASS_CDC_TX_TOP_CSR_SWR_MIC1_CTL:
-#ifndef CONFIG_BOLERO_VER_4P0
+		return true;
 	case LPASS_CDC_WSA_VBAT_BCL_VBAT_GAIN_MON_VAL:
 	case LPASS_CDC_WSA_INTR_CTRL_PIN1_STATUS0:
 	case LPASS_CDC_WSA_INTR_CTRL_PIN2_STATUS0:
@@ -1575,7 +1589,9 @@ static bool lpass_cdc_is_volatile_register(struct device *dev,
 	case LPASS_CDC_WSA2_INTR_CTRL_PIN2_STATUS0:
 	case LPASS_CDC_WSA2_COMPANDER0_CTL6:
 	case LPASS_CDC_WSA2_COMPANDER1_CTL6:
-#endif
+		if (priv && priv->version != LPASS_CDC_VERSION_4_0)
+			return true;
+		break;
 	case LPASS_CDC_RX_TOP_HPHL_COMP_RD_LSB:
 	case LPASS_CDC_RX_TOP_HPHL_COMP_WR_LSB:
 	case LPASS_CDC_RX_TOP_HPHL_COMP_RD_MSB:
