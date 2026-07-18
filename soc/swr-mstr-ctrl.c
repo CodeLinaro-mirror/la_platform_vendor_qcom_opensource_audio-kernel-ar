@@ -3623,7 +3623,13 @@ static int swrm_probe(struct platform_device *pdev)
 			max_register = REGISTER_ADDRESS(swrm->version_index,
 							SWRM_REGISTER_MAX);
 		} else {
-			max_register = swrm_max_register(swrm);
+			/*
+			 * Actual version isn't known yet (dtsi doesn't
+			 * specify it); it gets corrected later from HW
+			 * once clocks are up. Size for the largest
+			 * register layout so that window covers it.
+			 */
+			max_register = SWRM_MAX_REGISTER_V2P0;
 		}
 		swrm->swrm_dig_base = devm_ioremap(&pdev->dev,
 				swrm->swrm_base_reg, max_register);
@@ -3878,6 +3884,15 @@ static int swrm_probe(struct platform_device *pdev)
 	mutex_lock(&swrm->mlock);
 	swrm_clk_request(swrm, true);
 
+	swrm_hw_ver = swr_master_read(swrm, SWRM_COMP_HW_VERSION);
+	if (swrm->version != swrm_hw_ver) {
+		dev_info(&pdev->dev,
+			 "%s: version specified in dtsi: 0x%x not match with HW read version 0x%x\n",
+			 __func__, swrm->version, swrm_hw_ver);
+		swrm->version = swrm_hw_ver;
+		swrm->version_index = get_version_index(swrm->version);
+	}
+
 	if (swrm->version >= SWRM_VERSION_4_0) {
 		swrm->rd_fifo_depth = ((swr_master_read(swrm, SWRM_COMP_PARAMS)
 				& SWRM_COMP_PARAMS_RD_FIFO_DEPTH_V4P0) >> 18);
@@ -3892,14 +3907,6 @@ static int swrm_probe(struct platform_device *pdev)
 				& SWRM_COMP_PARAMS_WR_FIFO_DEPTH) >> 10);
 		swrm->num_auto_enum = ((swr_master_read(swrm, SWRM_COMP_PARAMS)
 				& SWRM_COMP_PARAMS_AUTO_ENUM_SLAVES) >> 20);
-	}
-	swrm_hw_ver = swr_master_read(swrm, SWRM_COMP_HW_VERSION);
-	if (swrm->version != swrm_hw_ver) {
-		dev_info(&pdev->dev,
-			 "%s: version specified in dtsi: 0x%x not match with HW read version 0x%x\n",
-			 __func__, swrm->version, swrm_hw_ver);
-		swrm->version = swrm_hw_ver;
-		swrm->version_index = get_version_index(swrm->version);
 	}
 
 	ret = of_property_read_u32(swrm->dev->of_node, "qcom,swr-num-dev",
