@@ -510,8 +510,12 @@ int msm_common_snd_hw_params(struct snd_pcm_substream *substream,
 				if ( ret < 0)
 					goto done;
 
-				if (index == SEN_MI2S_TDM_AUXPCM)
+				if (codec_dai && codec_dai->name &&
+					strnstr(codec_dai->name, "wsa885x",
+						strlen(codec_dai->name))) {
 					slots = 0x04;
+					slot_width = 32;
+				}
 
 				intf_clk_cfg.clk_id = ret;
 				intf_clk_cfg.clk_freq_in_hz = rate * slot_width * slots;
@@ -537,35 +541,46 @@ int msm_common_snd_hw_params(struct snd_pcm_substream *substream,
 					goto done;
 				}
 			} else if ((strnstr(stream_name, "QAIF-QAIF", strlen(stream_name)))) {
-				slots = pdata->tdm_max_slots;
 				rate = params_rate(params);
 
 				ret = get_aud_intf_clk_id((enum qaif_intf_index)index);
 				if ( ret < 0)
 					goto done;
 
-				if (index == SEN_MI2S_TDM_AUXPCM || index == 4)
+				/*
+				 * Derive num_slots and slot_width from the stream
+				 * parameters instead of hardcoding them.
+				 */
+				slots = params_channels(params);
+				if (slots <= 0) {
+					pr_err("%s: invalid channel count %d\n",
+						__func__, slots);
+					ret = -EINVAL;
+					goto done;
+				}
+
+				/* Derive slot_width from audio format */
+				switch (params_format(params)) {
+				case SNDRV_PCM_FORMAT_S24_LE:
+				case SNDRV_PCM_FORMAT_S24_3LE:
+				case SNDRV_PCM_FORMAT_S32_LE:
+					slot_width = 32;
+					break;
+				case SNDRV_PCM_FORMAT_S16_LE:
+				default:
+					slot_width = 16;
+					break;
+				}
+
+				if (codec_dai && codec_dai->name &&
+					strnstr(codec_dai->name, "wsa885x",
+						strlen(codec_dai->name))) {
 					slots = 0x04;
+					slot_width = 32;
+				}
 
 				intf_clk_cfg.clk_id = ret;
-				if (pdata->mi2s_audio_intf) {
-					switch (params_format(params)) {
-					case SNDRV_PCM_FORMAT_S24_LE:
-					case SNDRV_PCM_FORMAT_S24_3LE:
-					case SNDRV_PCM_FORMAT_S32_LE:
-						slot_width = 32;
-						break;
-					case SNDRV_PCM_FORMAT_S16_LE:
-					default:
-						slot_width = 16;
-					pr_debug("%s: bitwidth set to default : %d\n",
-							__func__, slot_width);
-					}
-
-					intf_clk_cfg.clk_freq_in_hz = rate * slot_width * MI2S_NUM_CHANNELS;
-				}
-				else
-					intf_clk_cfg.clk_freq_in_hz = rate * slot_width * slots;
+				intf_clk_cfg.clk_freq_in_hz = rate * slot_width * slots;
 				intf_clk_cfg.clk_attri = pdata->tdm_clk_attribute[index];
 				intf_clk_cfg.clk_root = 0;
 
@@ -640,9 +655,10 @@ int msm_common_snd_hw_params(struct snd_pcm_substream *substream,
 		atomic_inc(&pdata->lpass_intf_clk_ref_cnt[index]);
 done:
 		mutex_unlock(&pdata->lock[index]);
-		if (strnstr(codec_dai->name, "wsa885x", strlen(stream_name))) {
-			snd_soc_dai_set_tdm_slot(codec_dai, 0x0f, 0b11, 0x04, slot_width);
-			snd_soc_dai_set_sysclk(codec_dai, 0, rate * 0X04 * slot_width, 0);
+		if (!ret && codec_dai && codec_dai->name &&
+			strnstr(codec_dai->name, "wsa885x", strlen(codec_dai->name))) {
+			snd_soc_dai_set_tdm_slot(codec_dai, 0x0f, 0b11, slots, slot_width);
+			snd_soc_dai_set_sysclk(codec_dai, 0, rate * slots * slot_width, 0);
 		}
 	}
 	return ret;
