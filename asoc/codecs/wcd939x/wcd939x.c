@@ -3257,6 +3257,12 @@ static int wcd939x_tx_mode_put(struct snd_kcontrol *kcontrol,
 		return ret;
 
 	mode_val = ucontrol->value.enumerated.item[0];
+	if (mode_val >= ARRAY_SIZE(tx_mode_bit)) {
+		dev_err_ratelimited(component->dev, "%s: invalid mode: %u\n",
+				__func__, mode_val);
+		return -EINVAL;
+	}
+
 	if (wcd939x->tx_mode[path] == ADC_MODE_HIFI && mode_val != ADC_MODE_INVALID) {
 		dev_dbg(component->dev, "%s: mode: %d\n", __func__,
 			 wcd939x->tx_mode[path]);
