@@ -1652,7 +1652,8 @@ core_clk_vote:
 	}
 	priv->core_clk_vote_count++;
 
-	if (priv->core_audio_vote_count > 0 && priv->core_clk_vote_count > 0)
+	if (priv->core_hw_vote_count > 0 && priv->core_audio_vote_count > 0 &&
+	    priv->core_clk_vote_count > 0)
 		lpass_cdc_update_rate_gen_sequence(priv);
 
 done:

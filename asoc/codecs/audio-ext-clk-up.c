@@ -181,40 +181,73 @@ static int lpass_hw_vote_prepare(struct clk_hw *hw)
 {
 	struct audio_ext_clk_priv *clk_priv = to_audio_clk(hw);
 	int ret;
+	int retry;
+	const int max_retry = 3;
 	static DEFINE_RATELIMIT_STATE(rtl, 1 * HZ, 1);
 
 	if (clk_priv->clk_src == AUDIO_EXT_CLK_LPASS_CORE_HW_VOTE)  {
 #ifdef CONFIG_AUDIO_PRM
 		pr_debug("%s: core vote clk_id %x \n", __func__, clk_priv->prm_clk_cfg.clk_id);
-		ret = audio_prm_set_lpass_hw_core_req(&clk_priv->prm_clk_cfg,
-			HW_CORE_ID_LPASS, 1);
+		for (retry = 0; retry < max_retry; retry++) {
+			ret = audio_prm_set_lpass_hw_core_req(&clk_priv->prm_clk_cfg,
+				HW_CORE_ID_LPASS, 1);
+			if (!ret)
+				break;
+			if (__ratelimit(&rtl))
+				pr_err("%s lpass core hw vote failed %d, retry (%d/%d)\n",
+					__func__, ret, retry + 1, max_retry);
+			/*
+			 * On timeout (-ETIMEDOUT), the DSP may have already
+			 * processed the enable request. Send a disable request
+			 * to keep DSP state consistent with the kernel-side failure,
+			 * then retry the enable request.
+			 */
+			if (ret == -ETIMEDOUT)
+				audio_prm_set_lpass_hw_core_req(
+					&clk_priv->prm_clk_cfg,
+					HW_CORE_ID_LPASS, 0);
+			else
+				break;
+		}
 #else
 		pr_debug("%s: audio prm not enabled", __func__);
 		ret = -EPERM;
 #endif
-		if (ret < 0) {
-			if (__ratelimit(&rtl))
-				pr_err("%s lpass core hw vote failed %d\n",
-					__func__, ret);
+		if (ret < 0)
 			return ret;
-		}
 	}
 
 	if (clk_priv->clk_src == AUDIO_EXT_CLK_LPASS_AUDIO_HW_VOTE)  {
 #ifdef CONFIG_AUDIO_PRM
 		pr_debug("%s: audio vote clk_id %x \n", __func__, clk_priv->prm_clk_cfg.clk_id);
-		ret = audio_prm_set_lpass_hw_core_req(&clk_priv->prm_clk_cfg,
-			HW_CORE_ID_DCODEC, 1);
+		for (retry = 0; retry < max_retry; retry++) {
+			ret = audio_prm_set_lpass_hw_core_req(&clk_priv->prm_clk_cfg,
+				HW_CORE_ID_DCODEC, 1);
+			if (!ret)
+				break;
+			if (__ratelimit(&rtl))
+				pr_err("%s lpass audio hw vote failed %d, retry (%d/%d)\n",
+				__func__, ret, retry + 1, max_retry);
+			/*
+			 * On timeout (-ETIMEDOUT), the DSP may have already
+			 * processed the enable request (as indicated by
+			 * hw_core_id_status=1 in hw_core_adspm_info dump).
+			 * Send a disable request to keep DSP state consistent
+			 * with the kernel-side failure, then retry the enable request.
+			 */
+			if (ret == -ETIMEDOUT)
+				audio_prm_set_lpass_hw_core_req(
+					&clk_priv->prm_clk_cfg,
+					HW_CORE_ID_DCODEC, 0);
+			else
+				break;
+		}
 #else
 		pr_debug("%s: audio prm not enabled", __func__);
 		ret = -EPERM;
 #endif
-		if (ret < 0) {
-			if (__ratelimit(&rtl))
-				pr_err("%s lpass audio hw vote failed %d\n",
-				__func__, ret);
+		if (ret < 0)
 			return ret;
-		}
 	}
 
 	return 0;
