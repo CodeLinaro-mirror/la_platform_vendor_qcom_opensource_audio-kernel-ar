@@ -464,6 +464,25 @@ static int mi2s_tdm_hw_vote_req(struct msm_common_pdata *pdata, int enable)
 	return ret;
 }
 
+static int get_slot_width(snd_pcm_format_t format)
+{
+	int slot_width;
+
+	switch (format) {
+	case SNDRV_PCM_FORMAT_S24_LE:
+	case SNDRV_PCM_FORMAT_S24_3LE:
+	case SNDRV_PCM_FORMAT_S32_LE:
+		slot_width = 32;
+		break;
+	case SNDRV_PCM_FORMAT_S16_LE:
+	default:
+		slot_width = 16;
+		break;
+	}
+
+	return slot_width;
+}
+
 int msm_common_snd_hw_params(struct snd_pcm_substream *substream,
 				struct snd_pcm_hw_params *params)
 {
@@ -560,17 +579,7 @@ int msm_common_snd_hw_params(struct snd_pcm_substream *substream,
 				}
 
 				/* Derive slot_width from audio format */
-				switch (params_format(params)) {
-				case SNDRV_PCM_FORMAT_S24_LE:
-				case SNDRV_PCM_FORMAT_S24_3LE:
-				case SNDRV_PCM_FORMAT_S32_LE:
-					slot_width = 32;
-					break;
-				case SNDRV_PCM_FORMAT_S16_LE:
-				default:
-					slot_width = 16;
-					break;
-				}
+				slot_width = get_slot_width(params_format(params));
 
 				if (codec_dai && codec_dai->name &&
 					strnstr(codec_dai->name, "wsa885x",
@@ -610,18 +619,7 @@ int msm_common_snd_hw_params(struct snd_pcm_substream *substream,
 
 				intf_clk_cfg.clk_id =  ret;
 				rate = params_rate(params);
-				switch (params_format(params)) {
-				case SNDRV_PCM_FORMAT_S24_LE:
-				case SNDRV_PCM_FORMAT_S24_3LE:
-				case SNDRV_PCM_FORMAT_S32_LE:
-					sample_width = 32;
-					break;
-				case SNDRV_PCM_FORMAT_S16_LE:
-				default:
-					sample_width = 16;
-					pr_debug("%s: bitwidth set to default : %d\n",
-							__func__, sample_width);
-				}
+				sample_width = get_slot_width(params_format(params));
 
 				intf_clk_cfg.clk_freq_in_hz = rate *
 					MI2S_NUM_CHANNELS * sample_width;
@@ -657,6 +655,9 @@ done:
 		mutex_unlock(&pdata->lock[index]);
 		if (!ret && codec_dai && codec_dai->name &&
 			strnstr(codec_dai->name, "wsa885x", strlen(codec_dai->name))) {
+			rate = params_rate(params);
+			slots = 0x04;
+			slot_width = 32;
 			snd_soc_dai_set_tdm_slot(codec_dai, 0x0f, 0b11, slots, slot_width);
 			snd_soc_dai_set_sysclk(codec_dai, 0, rate * slots * slot_width, 0);
 		}
