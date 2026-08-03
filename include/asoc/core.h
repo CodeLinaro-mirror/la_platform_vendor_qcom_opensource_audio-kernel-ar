@@ -12,6 +12,8 @@
 #include <linux/of_irq.h>
 #include <linux/interrupt.h>
 #include <linux/pm_qos.h>
+#include <linux/notifier.h>
+#include <linux/workqueue.h>
 #include "pdata.h"
 
 #define WCD9XXX_MAX_IRQ_REGS 4
@@ -372,6 +374,8 @@ struct wcd9xxx {
 	struct wcd9xxx_power_region *wcd9xxx_pwr[WCD9XXX_MAX_PWR_REGIONS];
 	struct slim_stream_runtime *sruntime_tx;
 	struct slim_stream_runtime *sruntime_rx;
+	struct notifier_block ssr_adsp_nb;
+	struct delayed_work ssr_up_dwork;
 };
 
 struct wcd9xxx_reg_val {

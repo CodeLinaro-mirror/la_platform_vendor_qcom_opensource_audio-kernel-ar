@@ -26,6 +26,7 @@
 #include <asoc/wcd9xxx-slimslave.h>
 #include <ipc/gpr-lite.h>
 #include <asoc/wcd9xxx_registers.h>
+#include <dsp/audio_notifier.h>
 
 #define WCD9XXX_REGISTER_START_OFFSET 0x800
 #define WCD9XXX_SLIM_RW_MAX_TRIES 3
@@ -818,10 +819,6 @@ static int codec_debug_process_cdc_power(char *lbuf)
 		pdata = debugCodec->slim->dev.platform_data;
 		if (param == 0) {
 			wcd9xxx_slim_device_down(debugCodec->slim);
-			msm_cdc_disable_static_supplies(debugCodec->dev,
-							debugCodec->supplies,
-							pdata->regulator,
-							pdata->num_supplies);
 			wcd9xxx_set_reset_pin_state(debugCodec, pdata, false);
 		} else if (param == 1) {
 			msm_cdc_enable_static_supplies(debugCodec->dev,
@@ -1296,6 +1293,100 @@ const  struct slim_device_id*  wcd9xxx_get_device_id(const struct slim_device *s
 	return NULL;
 }
 
+#define WCD9XXX_GPR_UP_TIMEOUT_MS 5000
+#define WCD9XXX_GPR_UP_POLL_MS 50
+
+static void wcd9xxx_ssr_up_worker(struct work_struct *work)
+{
+	struct wcd9xxx *wcd9xxx = container_of(work, struct wcd9xxx,
+						ssr_up_dwork.work);
+	struct wcd9xxx_pdata *pdata;
+	int waited_ms = 0;
+	int ret = 0;
+
+	if (wcd9xxx->dev_up)
+		return;
+
+	pdata = wcd9xxx->slim->dev.platform_data;
+	if (!pdata) {
+		dev_err(wcd9xxx->dev, "%s: pdata is NULL\n", __func__);
+		return;
+	}
+
+	while (gpr_get_q6_state() == GPR_SUBSYS_DOWN &&
+	       waited_ms < WCD9XXX_GPR_UP_TIMEOUT_MS) {
+		msleep(WCD9XXX_GPR_UP_POLL_MS);
+		waited_ms += WCD9XXX_GPR_UP_POLL_MS;
+	}
+
+	if (gpr_get_q6_state() == GPR_SUBSYS_DOWN) {
+		dev_err(wcd9xxx->dev, "%s: GPR still not up after %dms, will not toggle reset\n",
+			__func__, waited_ms);
+		return;
+	}
+
+	mutex_lock(&wcd9xxx->reset_lock);
+
+	ret = msm_cdc_enable_static_supplies(wcd9xxx->dev, wcd9xxx->supplies,
+					pdata->regulator, pdata->num_supplies);
+	if (ret) {
+		dev_err(wcd9xxx->dev, "Failed to enable SSR supplies: %d\n", ret);
+		mutex_unlock(&wcd9xxx->reset_lock);
+		return;
+	}
+
+	wcd9xxx->avoid_cdc_rstlow = 0;
+	wcd9xxx_reset_low(wcd9xxx->dev);
+	ret = wcd9xxx_reset(wcd9xxx->dev);
+	if (ret) {
+		dev_err(wcd9xxx->dev, "Failed to reset codec after SSR: %d\n", ret);
+		msm_cdc_disable_static_supplies(wcd9xxx->dev, wcd9xxx->supplies,
+						pdata->regulator, pdata->num_supplies);
+		mutex_unlock(&wcd9xxx->reset_lock);
+		return;
+	}
+
+	mutex_unlock(&wcd9xxx->reset_lock);
+
+	if (wcd9xxx->slim_slave)
+		ret = wcd9xxx_slim_get_laddr(wcd9xxx->slim_slave);
+	if (!ret)
+		ret = wcd9xxx_slim_get_laddr(wcd9xxx->slim);
+	if (!ret)
+		ret = wcd9xxx_slim_device_up(wcd9xxx->slim);
+	if (ret) {
+		dev_err(wcd9xxx->dev, "SSR codec bring-up failed: %d\n", ret);
+		if (wcd9xxx->dev_up) {
+			wcd9xxx_slim_device_down(wcd9xxx->slim);
+		} else {
+			mutex_lock(&wcd9xxx->reset_lock);
+			wcd9xxx_reset_low(wcd9xxx->dev);
+			msm_cdc_disable_static_supplies(wcd9xxx->dev,
+							wcd9xxx->supplies,
+							pdata->regulator,
+							pdata->num_supplies);
+			mutex_unlock(&wcd9xxx->reset_lock);
+		}
+	}
+}
+
+static int wcd9xxx_ssr_adsp_cb(struct notifier_block *nb,
+				unsigned long opcode, void *data)
+{
+	struct wcd9xxx *wcd9xxx = container_of(nb, struct wcd9xxx,
+						ssr_adsp_nb);
+
+	if (opcode != AUDIO_NOTIFIER_SERVICE_UP)
+		return NOTIFY_OK;
+
+	if (wcd9xxx->dev_up)
+		return NOTIFY_OK;
+
+	schedule_delayed_work(&wcd9xxx->ssr_up_dwork, 0);
+
+	return NOTIFY_OK;
+}
+
 static int wcd9xxx_slim_probe(struct slim_device *slim)
 {
 	struct wcd9xxx *wcd9xxx;
@@ -1490,6 +1581,22 @@ static int wcd9xxx_slim_probe(struct slim_device *slim)
 		goto err;
 	}
 
+	wcd9xxx->ssr_adsp_nb.notifier_call = wcd9xxx_ssr_adsp_cb;
+	wcd9xxx->ssr_adsp_nb.priority = INT_MIN;
+	INIT_DELAYED_WORK(&wcd9xxx->ssr_up_dwork, wcd9xxx_ssr_up_worker);
+	ret = audio_notifier_register("wcd9xxx", AUDIO_NOTIFIER_ADSP_DOMAIN,
+				       &wcd9xxx->ssr_adsp_nb);
+	if (ret < 0) {
+		dev_err(&slim->dev, "%s: audio_notifier_register failed ret = %d\n",
+			__func__, ret);
+		wcd9xxx_device_exit(wcd9xxx);
+		wcd9xxx_deinit_slimslave(wcd9xxx);
+		msm_cdc_release_supplies(wcd9xxx->dev, wcd9xxx->supplies,
+					 pdata->regulator, pdata->num_supplies);
+		dev_set_drvdata(&slim->dev, NULL);
+		return ret;
+	}
+
 #ifdef CONFIG_DEBUG_FS
 	debugCodec = wcd9xxx;
 
@@ -1535,10 +1642,12 @@ static void wcd9xxx_slim_remove(struct slim_device *pdev)
 	struct wcd9xxx *wcd9xxx;
 	struct wcd9xxx_pdata *pdata = pdev->dev.platform_data;
 
+	audio_notifier_deregister("wcd9xxx");
+	wcd9xxx = slim_get_devicedata(pdev);
+	cancel_delayed_work_sync(&wcd9xxx->ssr_up_dwork);
 #ifdef CONFIG_DEBUG_FS
 	debugfs_remove_recursive(debugfs_wcd9xxx_dent);
 #endif
-	wcd9xxx = slim_get_devicedata(pdev);
 	wcd9xxx_device_exit(wcd9xxx);
 	wcd9xxx_deinit_slimslave(wcd9xxx);
 	msm_cdc_release_supplies(wcd9xxx->dev, wcd9xxx->supplies,
@@ -1591,6 +1700,7 @@ static int wcd9xxx_slim_device_up(struct slim_device *sldev)
 static int wcd9xxx_slim_device_down(struct slim_device *sldev)
 {
 	struct wcd9xxx *wcd9xxx = slim_get_devicedata(sldev);
+	struct wcd9xxx_pdata *pdata;
 
 	if (!wcd9xxx) {
 		pr_err("%s: wcd9xxx is NULL\n", __func__);
@@ -1609,6 +1719,12 @@ static int wcd9xxx_slim_device_down(struct slim_device *sldev)
 		wcd9xxx->dev_down(wcd9xxx);
 	wcd9xxx_irq_exit(&wcd9xxx->core_res);
 	wcd9xxx_reset_low(wcd9xxx->dev);
+
+	pdata = wcd9xxx->slim->dev.platform_data;
+	if (pdata)
+		msm_cdc_disable_static_supplies(wcd9xxx->dev, wcd9xxx->supplies,
+						 pdata->regulator,
+						 pdata->num_supplies);
 	mutex_unlock(&wcd9xxx->reset_lock);
 
 	return 0;
