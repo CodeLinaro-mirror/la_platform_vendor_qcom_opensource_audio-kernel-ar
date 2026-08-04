@@ -74,6 +74,12 @@ ifeq ($(KERNEL_BUILD), 0)
 		include $(AUDIO_ROOT)/config/pineappleauto.conf
 		INCS    +=  -include $(AUDIO_ROOT)/config/pineappleautoconf.h
 	endif
+
+	ifeq ($(CONFIG_ARCH_PEBBLE), y)
+		include $(AUDIO_ROOT)/config/pebbleauto.conf
+		INCS    +=  -include $(AUDIO_ROOT)/config/pebbleautoconf.h
+	endif
+
 	ifeq ($(CONFIG_ARCH_LITO), y)
 		include $(AUDIO_ROOT)/config/litoauto.conf
 		export
@@ -185,6 +191,11 @@ ifdef CONFIG_SND_SOC_WSA881X
 	WSA881X_OBJS += wsa881x-regmap.o
 	WSA881X_OBJS += wsa881x-temp-sensor.o
 endif
+
+ifdef CONFIG_SND_SOC_WSA885X_I2C
+        WSA885X_I2C_OBJS += wsa885x-i2c.o
+endif
+
 
 ifdef CONFIG_SND_SOC_SWR_DMIC
        SWR_DMIC_OBJS += swr-dmic.o
@@ -303,6 +314,9 @@ wcd9335_dlkm-y := $(WCD9335_OBJS)
 
 obj-$(CONFIG_SND_SOC_WSA881X) += wsa881x_dlkm.o
 wsa881x_dlkm-y := $(WSA881X_OBJS)
+
+obj-$(CONFIG_SND_SOC_WSA885X_I2C) += wsa885x_i2c_dlkm.o
+wsa885x_i2c_dlkm-y := $(WSA885X_I2C_OBJS)
 
 obj-$(CONFIG_SND_SOC_SWR_DMIC) += swr_dmic_dlkm.o
 swr_dmic_dlkm-y := $(SWR_DMIC_OBJS)

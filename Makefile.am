@@ -5,10 +5,14 @@ KERNEL_BINARY_DIR=$(KERNEL_SRC)/../kernel-build-artifacts
 
 KBUILD_OPTIONS := AUDIO_ROOT=$(PWD)
 KBUILD_OPTIONS += MODNAME=audio
+ifneq ($(TARGET_SUPPORT), pebble)
 KBUILD_OPTIONS += UAPI_OUT=$(PWD)
+endif
 
 AUDIO_KERNEL_HEADERS_PATH1 =  $(shell ls ./include/uapi/audio/linux/*.h)
+ifneq ($(TARGET_SUPPORT), pebble)
 AUDIO_KERNEL_HEADERS_PATH2 =  $(shell ls ./include/uapi/audio/linux/mfd/wcd9xxx/*.h)
+endif
 AUDIO_KERNEL_HEADERS_PATH3 =  $(shell ls ./include/uapi/audio/sound/*.h)
 
 ifeq ($(TARGET_SUPPORT),qcs40x)
@@ -17,7 +21,7 @@ endif
 ifeq ($(TARGET_SUPPORT), sdmsteppe)
 KBUILD_OPTIONS += CONFIG_ARCH_SM6150=y
 endif
-ifeq ($(TARGET_SUPPORT), sdxlemur))
+ifeq ($(TARGET_SUPPORT), sdxlemur)
 KBUILD_OPTIONS += CONFIG_ARCH_SDXLEMUR=y
 endif
 
@@ -56,13 +60,23 @@ endif
 ifeq ($(TARGET_SUPPORT), $(filter $(TARGET_SUPPORT), sa6155))
 KBUILD_OPTIONS += CONFIG_SND_SOC_SA6155=m
 endif
+
+ifeq ($(TARGET_SUPPORT), pebble)
+	KBUILD_OPTIONS += CONFIG_SND_SOC_PEBBLE=m
+	KBUILD_OPTIONS += CONFIG_ARCH_PEBBLE=y
+endif
+
 endif
 
 define PROCESS_HEADERS
 	$(foreach name,$(1),$(shell cd $(KERNEL_BINARY_DIR) && $(KERNEL_SRC)/scripts/headers_install.sh $(2)$(name) $(3)$(name)))
 endef
 
-all:
+.PHONY: all modules modules_install clean
+
+all: modules
+
+modules:
 	$(shell rm -fr $(shell pwd)/soc/core.h)
 	$(shell ln -s $(KERNEL_SRC)/drivers/pinctrl/core.h $(shell pwd)/soc/core.h)
 	$(shell rm -fr $(shell pwd)/include/soc/internal.h)
@@ -70,21 +84,24 @@ all:
 	$(shell rm -fr $(shell pwd)/soc/pinctrl-utils.h)
 	$(shell ln -s $(KERNEL_SRC)/drivers/pinctrl/pinctrl-utils.h $(shell pwd)/soc/pinctrl-utils.h)
 	$(shell rm -fr $(shell pwd)/include/soc/qcom/secure_buffer.h)
+	$(shell mkdir -p $(shell pwd)/sound)
+ifneq ($(TARGET_SUPPORT), pebble)
 	$(shell ln -s $(KERNEL_SRC)/include/soc/qcom/secure_buffer.h $(shell pwd)/include/soc/qcom/secure_buffer.h)
-	$(shell mkdir $(shell pwd)/linux)
-	$(shell mkdir $(shell pwd)/sound)
-	$(shell mkdir $(shell pwd)/linux/mfd)
-	$(shell mkdir $(shell pwd)/linux/mfd/wcd9xxx)
+	$(shell mkdir -p $(shell pwd)/linux/mfd/wcd9xxx)
+endif
 	$(call PROCESS_HEADERS, $(notdir $(shell ls $(AUDIO_ROOT)/include/uapi/audio/linux/*.h)), $(AUDIO_ROOT)/include/uapi/audio/linux/, $(UAPI_OUT)/linux/)
+ifneq ($(TARGET_SUPPORT), pebble)
 	$(call PROCESS_HEADERS, $(notdir $(shell ls $(AUDIO_ROOT)/include/uapi/audio/linux/mfd/wcd9xxx/*.h)), $(AUDIO_ROOT)/include/uapi/audio/linux/mfd/wcd9xxx/, $(UAPI_OUT)/linux/mfd/wcd9xxx/)
+endif
 	$(call PROCESS_HEADERS, $(notdir $(shell ls $(AUDIO_ROOT)/include/uapi/audio/sound/*.h)), $(AUDIO_ROOT)/include/uapi/audio/sound/, $(UAPI_OUT)/sound/)
-	$(shell mkdir $(KERNEL_BINARY_DIR)/usr/include/audio)
-	$(shell mkdir $(KERNEL_BINARY_DIR)/usr/include/audio/sound)
-	$(shell mkdir $(KERNEL_BINARY_DIR)/usr/include/audio/linux)
-	$(shell mkdir $(KERNEL_BINARY_DIR)/usr/include/audio/linux/mfd)
-	$(shell mkdir $(KERNEL_BINARY_DIR)/usr/include/audio/linux/mfd/wcd9xxx)
+	$(shell mkdir -p $(KERNEL_BINARY_DIR)/usr/include/audio/sound)
+ifneq ($(TARGET_SUPPORT), pebble)
+	$(shell mkdir -p $(KERNEL_BINARY_DIR)/usr/include/audio/linux/mfd/wcd9xxx)
+endif
 	$(call PROCESS_HEADERS, $(notdir $(shell ls $(AUDIO_ROOT)/include/uapi/audio/linux/*.h)), $(AUDIO_ROOT)/include/uapi/audio/linux/, $(KERNEL_BINARY_DIR)/usr/include/audio/linux/)
+ifneq ($(TARGET_SUPPORT), pebble)
 	$(call PROCESS_HEADERS, $(notdir $(shell ls $(AUDIO_ROOT)/include/uapi/audio/linux/mfd/wcd9xxx/*.h)), $(AUDIO_ROOT)/include/uapi/audio/linux/mfd/wcd9xxx/, $(KERNEL_BINARY_DIR)/usr/include/audio/linux/mfd/wcd9xxx/)
+endif
 	$(call PROCESS_HEADERS, $(notdir $(shell ls $(AUDIO_ROOT)/include/uapi/audio/sound/*.h)), $(AUDIO_ROOT)/include/uapi/audio/sound/, $(KERNEL_BINARY_DIR)/usr/include/audio/sound/)
 	$(MAKE) -C $(KERNEL_SRC) M=$(shell pwd) modules $(KBUILD_OPTIONS)
 

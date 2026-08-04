@@ -1,0 +1,63 @@
+############ UAPI ############
+UAPI_DIR :=     uapi/audio
+UAPI_INC :=     -I$(AUDIO_ROOT)/include/$(UAPI_DIR)
+
+############ COMMON ############
+COMMON_DIR :=   include
+COMMON_INC :=   -I$(AUDIO_ROOT)/$(COMMON_DIR)
+
+############ DISPLAY ############
+DISPLAY_DIR :=  display/vendor/qcom/opensource/mm-drivers/msm_ext_display/include
+DISPLAY_INC :=  -I$(AUDIO_ROOT)/../../../../$(DISPLAY_DIR)
+
+
+LINUX_INC +=    -Iinclude/linux
+INCS +=         $(COMMON_INC) \
+                $(UAPI_INC)
+
+EXTRA_CFLAGS += $(INCS)
+
+CDEFINES +=     -DANI_LITTLE_BYTE_ENDIAN \
+                -DANI_LITTLE_BIT_ENDIAN \
+                -DDOT11F_LITTLE_ENDIAN_HOST \
+                -DANI_COMPILER_TYPE_GCC \
+                -DANI_OS_TYPE_ANDROID=6 \
+                -DPTT_SOCK_SVC_ENABLE \
+                -Wall\
+                -Werror\
+                -D__linux__
+
+KBUILD_CPPFLAGS += $(CDEFINES)
+
+ifeq ($(MODNAME),)
+        KERNEL_BUILD := 1
+else
+        KERNEL_BUILD := 0
+endif
+
+ifeq ($(KERNEL_BUILD), 0)
+	ifeq ($(CONFIG_ARCH_ALOR), y)
+                include $(AUDIO_ROOT)/config/alorauto.conf
+                INCS    +=  -include $(AUDIO_ROOT)/config/alorautoconf.h
+        endif
+
+	ifeq ($(CONFIG_ARCH_PEBBLE), y)
+		include $(AUDIO_ROOT)/config/pebbleauto.conf
+		INCS    +=  -include $(AUDIO_ROOT)/config/pebbleautoconf.h
+	endif
+endif
+
+ifdef CONFIG_SND_SOC_SIMPLE_AMP
+	SIMPLE_MACHINE_OBJS += simple-amp.o
+	SIMPLE_MACHINE_OBJS += simple-amp-regdump.o
+	SIMPLE_MACHINE_OBJS += wsa8855-xu.o
+endif
+
+obj-$(CONFIG_SND_SOC_ALOR) += simple_amp_dlkm.o
+simple_amp_dlkm-y := $(SIMPLE_MACHINE_OBJS)
+
+obj-$(CONFIG_SND_SOC_PEBBLE) += simple_amp_dlkm.o
+simple_amp_dlkm-y := $(SIMPLE_MACHINE_OBJS)
+
+# inject some build related information
+DEFINES += -DBUILD_TIMESTAMP=\"$(shell date -u +'%Y-%m-%dT%H:%M:%SZ')\"

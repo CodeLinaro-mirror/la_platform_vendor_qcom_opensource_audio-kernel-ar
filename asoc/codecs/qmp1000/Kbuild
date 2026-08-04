@@ -1,0 +1,47 @@
+############ UAPI ############
+UAPI_DIR :=     uapi/audio
+UAPI_INC :=     -I$(AUDIO_ROOT)/include/$(UAPI_DIR)
+
+############ COMMON ############
+COMMON_DIR :=   include
+COMMON_INC :=   -I$(AUDIO_ROOT)/$(COMMON_DIR)
+
+LINUX_INC +=    -Iinclude/linux
+INCS +=         $(COMMON_INC) \
+                $(UAPI_INC)
+
+EXTRA_CFLAGS += $(INCS)
+
+CDEFINES +=     -DANI_LITTLE_BYTE_ENDIAN \
+                -DANI_LITTLE_BIT_ENDIAN \
+                -DDOT11F_LITTLE_ENDIAN_HOST \
+                -DANI_COMPILER_TYPE_GCC \
+                -DANI_OS_TYPE_ANDROID=6 \
+                -DPTT_SOCK_SVC_ENABLE \
+                -Wall\
+                -Werror\
+                -D__linux__
+
+KBUILD_CPPFLAGS += $(CDEFINES)
+
+ifeq ($(MODNAME),)
+        KERNEL_BUILD := 1
+else
+        KERNEL_BUILD := 0
+endif
+
+ifeq ($(KERNEL_BUILD), 0)
+        ifeq ($(CONFIG_ARCH_PEBBLE), y)
+                include $(AUDIO_ROOT)/config/pebbleauto.conf
+                INCS    +=  -include $(AUDIO_ROOT)/config/pebbleautoconf.h
+        endif
+endif
+
+ifdef CONFIG_SND_SOC_QMP
+	obj-$(CONFIG_SND_SOC_QMP) += qmp_dlkm.o
+	qmp_dlkm-y += qmp-dmic.o
+	qmp_dlkm-y += qmp-aggregator.o
+endif
+
+# inject some build related information
+DEFINES += -DBUILD_TIMESTAMP=\"$(shell date -u +'%Y-%m-%dT%H:%M:%SZ')\"
