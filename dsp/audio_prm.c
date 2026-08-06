@@ -551,9 +551,14 @@ static int audio_prm_probe(struct gpr_device *adev)
 	if (ret < 0)
 		pr_debug("%s: sleep API not supported\n", __func__);
 
+	dev_set_drvdata(&adev->dev, &g_prm);
+	g_prm.adev = adev;
+	init_waitqueue_head(&g_prm.wait);
+	g_prm.is_adsp_up = true;
+
 #ifdef CONFIG_AUDIO_GPR_DOMAIN_MODEM
 	ret = audio_notifier_register("audio_prm", AUDIO_NOTIFIER_MODEM_DOMAIN,
-					&service_nb);
+				      &service_nb);
 #else
 	ret = audio_notifier_register("audio_prm", AUDIO_NOTIFIER_ADSP_DOMAIN,
 				      &service_nb);
@@ -562,15 +567,11 @@ static int audio_prm_probe(struct gpr_device *adev)
 		if (ret != -EPROBE_DEFER)
 			pr_err("%s: Audio notifier register failed ret = %d\n",
 			       __func__, ret);
+		g_prm.is_adsp_up = false;
+		g_prm.adev = NULL;
+		dev_set_drvdata(&adev->dev, NULL);
 		return ret;
 	}
-
-	dev_set_drvdata(&adev->dev, &g_prm);
-
-	g_prm.adev = adev;
-
-	init_waitqueue_head(&g_prm.wait);
-	g_prm.is_adsp_up = true;
 	pr_err("%s: prm probe success, Sleep API supported :%d\n",
 				__func__, g_prm.prm_sleep_api_supported);
 	return ret;
@@ -607,20 +608,23 @@ static struct gpr_driver qcom_audio_prm_driver = {
 static int __init audio_prm_module_init(void)
 {
 	int ret;
-	ret = gpr_driver_register(&qcom_audio_prm_driver);
-
-	if (ret)
-		pr_err("%s: gpr driver register failed = %d\n", __func__, ret);
 
 	mutex_init(&g_prm.lock);
+
+	ret = gpr_driver_register(&qcom_audio_prm_driver);
+
+	if (ret) {
+		pr_err("%s: gpr driver register failed = %d\n", __func__, ret);
+		mutex_destroy(&g_prm.lock);
+	}
 
 	return ret;
 }
 
 static void __exit audio_prm_module_exit(void)
 {
-	mutex_destroy(&g_prm.lock);
 	gpr_driver_unregister(&qcom_audio_prm_driver);
+	mutex_destroy(&g_prm.lock);
 }
 
 module_init(audio_prm_module_init);
