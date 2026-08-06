@@ -196,7 +196,6 @@ ifdef CONFIG_SND_SOC_WSA885X_I2C
         WSA885X_I2C_OBJS += wsa885x-i2c.o
 endif
 
-
 ifdef CONFIG_SND_SOC_SWR_DMIC
        SWR_DMIC_OBJS += swr-dmic.o
 endif

@@ -5,12 +5,25 @@ KERNEL_BINARY_DIR=$(KERNEL_SRC)/../kernel-build-artifacts
 
 KBUILD_OPTIONS := AUDIO_ROOT=$(PWD)
 KBUILD_OPTIONS += MODNAME=audio
-ifneq ($(TARGET_SUPPORT), pebble)
+
+TARGET_ENABLE_UAPI_OUT          := y
+TARGET_ENABLE_WCD9XXX_HEADERS   := y
+TARGET_ENABLE_SECURE_BUF_HEADER := y
+
+ifeq ($(TARGET_SUPPORT), pebble)
+  TARGET_ENABLE_UAPI_OUT          :=
+  TARGET_ENABLE_WCD9XXX_HEADERS   :=
+  TARGET_ENABLE_SECURE_BUF_HEADER :=
+  KBUILD_OPTIONS += CONFIG_SND_SOC_PEBBLE=m
+  KBUILD_OPTIONS += CONFIG_ARCH_PEBBLE=y
+endif
+
+ifdef TARGET_ENABLE_UAPI_OUT
 KBUILD_OPTIONS += UAPI_OUT=$(PWD)
 endif
 
 AUDIO_KERNEL_HEADERS_PATH1 =  $(shell ls ./include/uapi/audio/linux/*.h)
-ifneq ($(TARGET_SUPPORT), pebble)
+ifdef TARGET_ENABLE_WCD9XXX_HEADERS
 AUDIO_KERNEL_HEADERS_PATH2 =  $(shell ls ./include/uapi/audio/linux/mfd/wcd9xxx/*.h)
 endif
 AUDIO_KERNEL_HEADERS_PATH3 =  $(shell ls ./include/uapi/audio/sound/*.h)
@@ -61,11 +74,6 @@ ifeq ($(TARGET_SUPPORT), $(filter $(TARGET_SUPPORT), sa6155))
 KBUILD_OPTIONS += CONFIG_SND_SOC_SA6155=m
 endif
 
-ifeq ($(TARGET_SUPPORT), pebble)
-	KBUILD_OPTIONS += CONFIG_SND_SOC_PEBBLE=m
-	KBUILD_OPTIONS += CONFIG_ARCH_PEBBLE=y
-endif
-
 endif
 
 define PROCESS_HEADERS
@@ -83,23 +91,25 @@ modules:
 	$(shell ln -s $(KERNEL_SRC)/drivers/base/regmap/internal.h $(shell pwd)/include/soc/internal.h)
 	$(shell rm -fr $(shell pwd)/soc/pinctrl-utils.h)
 	$(shell ln -s $(KERNEL_SRC)/drivers/pinctrl/pinctrl-utils.h $(shell pwd)/soc/pinctrl-utils.h)
-	$(shell rm -fr $(shell pwd)/include/soc/qcom/secure_buffer.h)
 	$(shell mkdir -p $(shell pwd)/sound)
-ifneq ($(TARGET_SUPPORT), pebble)
+ifdef TARGET_ENABLE_SECURE_BUF_HEADER
+	$(shell rm -fr $(shell pwd)/include/soc/qcom/secure_buffer.h)
 	$(shell ln -s $(KERNEL_SRC)/include/soc/qcom/secure_buffer.h $(shell pwd)/include/soc/qcom/secure_buffer.h)
+endif
+ifdef TARGET_ENABLE_WCD9XXX_HEADERS
 	$(shell mkdir -p $(shell pwd)/linux/mfd/wcd9xxx)
 endif
 	$(call PROCESS_HEADERS, $(notdir $(shell ls $(AUDIO_ROOT)/include/uapi/audio/linux/*.h)), $(AUDIO_ROOT)/include/uapi/audio/linux/, $(UAPI_OUT)/linux/)
-ifneq ($(TARGET_SUPPORT), pebble)
+ifdef TARGET_ENABLE_WCD9XXX_HEADERS
 	$(call PROCESS_HEADERS, $(notdir $(shell ls $(AUDIO_ROOT)/include/uapi/audio/linux/mfd/wcd9xxx/*.h)), $(AUDIO_ROOT)/include/uapi/audio/linux/mfd/wcd9xxx/, $(UAPI_OUT)/linux/mfd/wcd9xxx/)
 endif
 	$(call PROCESS_HEADERS, $(notdir $(shell ls $(AUDIO_ROOT)/include/uapi/audio/sound/*.h)), $(AUDIO_ROOT)/include/uapi/audio/sound/, $(UAPI_OUT)/sound/)
 	$(shell mkdir -p $(KERNEL_BINARY_DIR)/usr/include/audio/sound)
-ifneq ($(TARGET_SUPPORT), pebble)
+ifdef TARGET_ENABLE_WCD9XXX_HEADERS
 	$(shell mkdir -p $(KERNEL_BINARY_DIR)/usr/include/audio/linux/mfd/wcd9xxx)
 endif
 	$(call PROCESS_HEADERS, $(notdir $(shell ls $(AUDIO_ROOT)/include/uapi/audio/linux/*.h)), $(AUDIO_ROOT)/include/uapi/audio/linux/, $(KERNEL_BINARY_DIR)/usr/include/audio/linux/)
-ifneq ($(TARGET_SUPPORT), pebble)
+ifdef TARGET_ENABLE_WCD9XXX_HEADERS
 	$(call PROCESS_HEADERS, $(notdir $(shell ls $(AUDIO_ROOT)/include/uapi/audio/linux/mfd/wcd9xxx/*.h)), $(AUDIO_ROOT)/include/uapi/audio/linux/mfd/wcd9xxx/, $(KERNEL_BINARY_DIR)/usr/include/audio/linux/mfd/wcd9xxx/)
 endif
 	$(call PROCESS_HEADERS, $(notdir $(shell ls $(AUDIO_ROOT)/include/uapi/audio/sound/*.h)), $(AUDIO_ROOT)/include/uapi/audio/sound/, $(KERNEL_BINARY_DIR)/usr/include/audio/sound/)
