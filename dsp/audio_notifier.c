@@ -14,6 +14,7 @@
 #include <linux/platform_device.h>
 #include <linux/of_device.h>
 #include <linux/slab.h>
+#include <linux/workqueue.h>
 #include <linux/remoteproc.h>
 #include <linux/remoteproc/qcom_rproc.h>
 #include <dsp/audio_notifier.h>
@@ -26,12 +27,16 @@
 /* for AUDIO_NOTIFIER_SERVICE_DOWN & UP */
 #define NO_SERVICE -2
 #define UNINIT_SERVICE -1
+#define AUDIO_NOTIFY_RPROC_RETRY_MS 200
 
 static bool service_early_down;
 static struct platform_device *adsp_private;
 
 struct adsp_notify_private {
+	struct platform_device *pdev;
 	struct rproc *rproc_h;
+	phandle rproc_phandle;
+	struct delayed_work rproc_retry_work;
 	bool notifier_probe_complete;
 };
 
@@ -180,12 +185,22 @@ static int audio_notifier_reg_service(int service, int domain)
 		return ret;;
 	}
 
-	rproc = priv->rproc_h;
+	rproc = READ_ONCE(priv->rproc_h);
 
 	switch (service) {
 	case AUDIO_NOTIFIER_SSR_SERVICE:
+		if (!rproc) {
+			dev_info_ratelimited(&pdev->dev,
+				"%s: remoteproc handle not ready for service %s\n",
+				__func__, service_data[service][domain].name);
+			ret = -EPROBE_DEFER;
+			goto done;
+		}
 		handle = audio_ssr_register(rproc->name,
 			service_data[service][domain].hook.nb);
+		/* SSR's UP broadcast is not replayed to late registrants. */
+		if (rproc->state == RPROC_RUNNING)
+			curr_state = AUDIO_NOTIFIER_SERVICE_UP;
 		break;
 	case AUDIO_NOTIFIER_PDR_SERVICE:
 		handle = audio_pdr_service_register(
@@ -249,10 +264,8 @@ static int audio_notifier_dereg_service(int service, int domain)
 		__func__, service_data[service][domain].name,
 		service_data[service][domain].handle);
 
-	mutex_lock(&notifier_mutex);
 	service_data[service][domain].state = AUDIO_NOTIFIER_SERVICE_DOWN;
 	service_data[service][domain].handle = NULL;
-	mutex_unlock(&notifier_mutex);
 done:
 	return ret;
 }
@@ -295,11 +308,9 @@ static int audio_notifier_reg_client_service(struct client_data *client_data,
 		service_data[service][domain].name,
 		service_data[service][domain].state);
 
-	/*
-	 * PDR registration returns current state
-	 * Force callback of client with current state for PDR
-	 */
-	if (client_data->service == AUDIO_NOTIFIER_PDR_SERVICE) {
+	/* Force callback with current state; also needed for SSR now, see above. */
+	if (client_data->service == AUDIO_NOTIFIER_PDR_SERVICE ||
+	    client_data->service == AUDIO_NOTIFIER_SSR_SERVICE) {
 		data.service = service;
 		data.domain = domain;
 		(void)client_data->nb->notifier_call(client_data->nb,
@@ -524,6 +535,7 @@ int audio_notifier_deregister(char *client_name)
 		ret = -EINVAL;
 		goto done;
 	}
+	mutex_lock(&notifier_mutex);
 	list_for_each_safe(ptr, next, &client_list) {
 		client_data = list_entry(ptr, struct client_data, list);
 		if (!strcmp(client_name, client_data->client_name)) {
@@ -540,6 +552,7 @@ int audio_notifier_deregister(char *client_name)
 			kfree(client_data);
 		}
 	}
+	mutex_unlock(&notifier_mutex);
 done:
 	return ret;
 }
@@ -550,6 +563,7 @@ int audio_notifier_register(char *client_name, int domain,
 {
 	int ret;
 	struct client_data *client_data;
+	struct client_data *existing;
 
 	if (client_name == NULL) {
 		pr_err_ratelimited("%s: client_name is NULL\n", __func__);
@@ -561,8 +575,21 @@ int audio_notifier_register(char *client_name, int domain,
 		goto done;
 	}
 
+	mutex_lock(&notifier_mutex);
+	/* Dedup: a pending client re-entering here must not be double-registered. */
+	list_for_each_entry(existing, &client_list, list) {
+		if (!strcmp(client_name, existing->client_name) &&
+		    existing->domain == domain) {
+			ret = existing->service == NO_SERVICE ?
+				-EPROBE_DEFER : 0;
+			mutex_unlock(&notifier_mutex);
+			goto done;
+		}
+	}
+
 	client_data = kmalloc(sizeof(*client_data), GFP_KERNEL);
 	if (client_data == NULL) {
+		mutex_unlock(&notifier_mutex);
 		ret = -ENOMEM;
 		goto done;
 	}
@@ -573,9 +600,8 @@ int audio_notifier_register(char *client_name, int domain,
 	client_data->service = NO_SERVICE;
 	client_data->domain = domain;
 
-	mutex_lock(&notifier_mutex);
 	ret = audio_notifier_reg_client(client_data);
-	if (ret < 0) {
+	if (ret < 0 && ret != -EPROBE_DEFER) {
 		mutex_unlock(&notifier_mutex);
 		pr_err_ratelimited("%s: audio_notifier_reg_client for client %s failed ret = %d\n",
 			__func__, client_data->client_name,
@@ -583,6 +609,10 @@ int audio_notifier_register(char *client_name, int domain,
 		kfree(client_data);
 		goto done;
 	}
+	/* Keep deferred clients on client_list; retried once rproc_h resolves. */
+	if (ret == -EPROBE_DEFER)
+		pr_info_ratelimited("%s: client %s deferred pending remoteproc handle, will retry\n",
+			__func__, client_data->client_name);
 	list_add_tail(&client_data->list, &client_list);
 	mutex_unlock(&notifier_mutex);
 done:
@@ -646,6 +676,34 @@ exit:
 }
 EXPORT_SYMBOL(audio_notifier_probe_status);
 
+static void audio_notify_rproc_retry_work(struct work_struct *work)
+{
+	struct adsp_notify_private *priv = container_of(to_delayed_work(work),
+						       struct adsp_notify_private,
+						       rproc_retry_work);
+	struct platform_device *pdev = priv->pdev;
+	struct rproc *rproc;
+
+	if (!pdev)
+		return;
+
+	rproc = rproc_get_by_phandle(priv->rproc_phandle);
+	if (!rproc) {
+		dev_info_ratelimited(&pdev->dev, "remoteproc handle NULL\n");
+		schedule_delayed_work(&priv->rproc_retry_work,
+			msecs_to_jiffies(AUDIO_NOTIFY_RPROC_RETRY_MS));
+		return;
+	}
+
+	WRITE_ONCE(priv->rproc_h, rproc);
+	dev_info(&pdev->dev, "remoteproc handle ready\n");
+
+	/* Retry clients deferred while the remoteproc handle was NULL. */
+	mutex_lock(&notifier_mutex);
+	audio_notifier_reg_all_clients();
+	mutex_unlock(&notifier_mutex);
+}
+
 static int audio_notify_probe(struct platform_device *pdev)
 {
 	int ret = -EINVAL;
@@ -661,22 +719,26 @@ static int audio_notify_probe(struct platform_device *pdev)
 		return ret;
 	}
 	priv->notifier_probe_complete = false;
+	priv->pdev = pdev;
 	platform_set_drvdata(pdev, priv);
 	prop = of_find_property(pdev->dev.of_node, "qcom,rproc-handle", &size);
 	if (!prop) {
-		dev_err(&pdev->dev, "Missing remotproc handle\n");
+		dev_err(&pdev->dev, "Missing remoteproc handle\n");
 		return ret;
 	}
 	rproc_phandle = be32_to_cpup(prop->value);
+	priv->rproc_phandle = rproc_phandle;
+	adsp_private = pdev;
+	INIT_DELAYED_WORK(&priv->rproc_retry_work,
+		audio_notify_rproc_retry_work);
 
-	priv->rproc_h = rproc_get_by_phandle(rproc_phandle);
-	if (!priv->rproc_h) {
-		dev_info_ratelimited(&pdev->dev, "remotproc handle NULL\n");
-		ret = -EPROBE_DEFER;
-		return ret;
+	WRITE_ONCE(priv->rproc_h, rproc_get_by_phandle(rproc_phandle));
+	if (!READ_ONCE(priv->rproc_h)) {
+		dev_info_ratelimited(&pdev->dev, "remoteproc handle NULL\n");
+		schedule_delayed_work(&priv->rproc_retry_work,
+			msecs_to_jiffies(AUDIO_NOTIFY_RPROC_RETRY_MS));
 	}
 
-	adsp_private = pdev;
 
 	audio_notifier_subsys_init();
 
@@ -695,6 +757,10 @@ static void audio_notify_remove(struct platform_device *pdev)
 static int audio_notify_remove(struct platform_device *pdev)
 #endif
 {
+	struct adsp_notify_private *priv = platform_get_drvdata(pdev);
+
+	if (priv)
+		cancel_delayed_work_sync(&priv->rproc_retry_work);
 #if LINUX_VERSION_CODE < KERNEL_VERSION(6, 10, 0)
 	return 0;
 #endif

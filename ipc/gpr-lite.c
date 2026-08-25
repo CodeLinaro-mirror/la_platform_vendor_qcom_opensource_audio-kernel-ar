@@ -506,8 +506,8 @@ static int gpr_probe(struct rpmsg_device *rpdev)
 	int ret;
 
 	if (!audio_notifier_probe_status()) {
-		pr_err("%s: Audio notify probe not completed, defer audio gpr probe\n",
-			__func__);
+		pr_err_ratelimited("%s: Audio notify probe not completed, "
+			"defer audio gpr probe\n", __func__);
 		return -EPROBE_DEFER;
 	}
 
