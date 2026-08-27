@@ -56,7 +56,7 @@ struct snd_card_pdata {
 #define SAMPLING_RATE_176P4KHZ  176400
 #define SAMPLING_RATE_352P8KHZ  352800
 
-struct mutex vote_against_sleep_lock;
+static DEFINE_MUTEX(vote_against_sleep_lock);
 
 static struct attribute device_state_attr = {
 	.name = "state",
@@ -1001,8 +1001,6 @@ int msm_common_snd_init(struct platform_device *pdev, struct snd_soc_card *card)
 	/* Add QoS request for audio tasks */
 	msm_audio_add_qos_request();
 
-	mutex_init(&vote_against_sleep_lock);
-
 	return 0;
 };
 
@@ -1013,7 +1011,6 @@ void msm_common_snd_deinit(struct msm_common_pdata *common_pdata)
 	if (!common_pdata)
 		return;
 
-	mutex_destroy(&vote_against_sleep_lock);
 	msm_audio_remove_qos_request();
 
 	mutex_destroy(&common_pdata->aud_dev_lock);
