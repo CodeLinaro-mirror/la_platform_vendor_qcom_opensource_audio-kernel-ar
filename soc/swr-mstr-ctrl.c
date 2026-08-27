@@ -2899,8 +2899,9 @@ handle_irq:
 					REGISTER_ADDRESS(swrm->version_index,
 					SWRM_CMD_FIFO_STATUS));
 			dev_err_ratelimited(swrm->dev,
-				"%s: SWR write FIFO overflow fifo status %x\n",
+				"%s: SWR write FIFO overflow fifo status %x, flushing fifo\n",
 				__func__, value);
+			swr_master_write(swrm, SWRM_CMD_FIFO_CMD, 0x1);
 			break;
 		case SWRM_INTERRUPT_STATUS_CMD_ERROR:
 			value = swr_master_read(swrm, REGISTER_ADDRESS(swrm->version_index,
