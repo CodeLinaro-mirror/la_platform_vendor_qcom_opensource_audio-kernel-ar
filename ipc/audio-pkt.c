@@ -626,18 +626,19 @@ static int audio_pkt_plaform_driver_register_gpr(struct platform_device *pdev,
 	if (!ap_priv)
 		return -ENOMEM;
 
-	ret = gpr_driver_register(&audio_pkt_driver);
-	if (ret < 0) {
-		dev_err(&pdev->dev, "%s: registering to gpr driver failed, err = %d\n",
-			__func__, ret);
-		goto err;
-	}
-
 	mutex_init(&ap_priv->lock);
 	ap_priv->status = AUDIO_PKT_INIT;
 	ap_priv->ap_dev = audpkt_dev;
 	ap_priv->dev = audpkt_dev->dev;
-err:
+
+	ret = gpr_driver_register(&audio_pkt_driver);
+	if (ret < 0) {
+		dev_err(&pdev->dev, "%s: registering to gpr driver failed, err = %d\n",
+			__func__, ret);
+		ap_priv = NULL;
+		return ret;
+	}
+
 	return ret;
 }
 
@@ -707,14 +708,14 @@ static int audio_pkt_platform_driver_probe(struct platform_device *pdev)
 	if (ret) {
 		AUDIO_PKT_ERR("cdev_add failed for %s ret:%d\n",
 			      audpkt_dev->dev_name, ret);
-		goto free_dev;
+		goto free_work;
 	}
 
 	ret = audio_pkt_plaform_driver_register_gpr(pdev, audpkt_dev);
 	if (ret < 0) {
 		dev_err(&pdev->dev, "%s: Failed to register with gpr, err = %d\n",
 			__func__, ret);
-		goto free_dev;
+		goto free_cdev;
 	}
 
 	platform_set_drvdata(pdev, ap_priv);
@@ -723,7 +724,12 @@ static int audio_pkt_platform_driver_probe(struct platform_device *pdev)
 	goto done;
 	//return of_platform_populate(dev->of_node, NULL, NULL, dev);
 
-free_dev:
+free_cdev:
+	cdev_del(&audpkt_dev->cdev);
+free_work:
+	cancel_work_sync(&audio_pkt_skb_backup_work);
+	skb_queue_purge(&audio_pkt_backup_buffers);
+	ap_priv = NULL;
 	device_destroy(audpkt_dev->audio_pkt_class,audpkt_dev->audio_pkt_major);
 err_device:
 	class_destroy(audpkt_dev->audio_pkt_class);
@@ -748,8 +754,8 @@ done:
  */
 static int audio_pkt_platform_driver_remove(struct platform_device *adev)
 {
-	struct audio_pkt_priv *ap_priv = platform_get_drvdata(adev);
-	struct audio_pkt_device *audpkt_dev = ap_priv->ap_dev;
+	struct audio_pkt_priv *priv = platform_get_drvdata(adev);
+	struct audio_pkt_device *audpkt_dev = priv->ap_dev;
 
 	gpr_driver_unregister(&audio_pkt_driver);
 
@@ -766,6 +772,7 @@ static int audio_pkt_platform_driver_remove(struct platform_device *adev)
 	//of_platform_depopulate(&adev->dev);
 	cancel_work_sync(&audio_pkt_skb_backup_work);
 	skb_queue_purge(&audio_pkt_backup_buffers);
+	ap_priv = NULL;
 	AUDIO_PKT_INFO("Audio Packet Port Driver Removed\n");
 
 	return 0;
