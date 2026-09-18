@@ -2648,7 +2648,7 @@ static int wcd938x_tx_mode_get(struct snd_kcontrol *kcontrol,
 	if (ret < 0)
 		return ret;
 
-	ucontrol->value.integer.value[0] = wcd938x->tx_mode[path];
+	ucontrol->value.enumerated.item[0] = wcd938x->tx_mode[path];
 
 	return 0;
 }
@@ -2690,7 +2690,7 @@ static int wcd938x_rx_hph_mode_get(struct snd_kcontrol *kcontrol,
 	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
 	struct wcd938x_priv *wcd938x = snd_soc_component_get_drvdata(component);
 
-	ucontrol->value.integer.value[0] = wcd938x->hph_mode;
+	ucontrol->value.enumerated.item[0] = wcd938x->hph_mode;
 	return 0;
 }
 
@@ -2735,7 +2735,7 @@ static int wcd938x_ear_pa_gain_get(struct snd_kcontrol *kcontrol,
 
 	ear_pa_gain = (ear_pa_gain & 0x7C) >> 2;
 
-	ucontrol->value.integer.value[0] = ear_pa_gain;
+	ucontrol->value.enumerated.item[0] = ear_pa_gain;
 
 	dev_dbg(component->dev, "%s: ear_pa_gain = 0x%x\n", __func__,
 		ear_pa_gain);
@@ -2751,10 +2751,10 @@ static int wcd938x_ear_pa_gain_put(struct snd_kcontrol *kcontrol,
 				snd_soc_kcontrol_component(kcontrol);
 	struct wcd938x_priv *wcd938x = snd_soc_component_get_drvdata(component);
 
-	dev_dbg(component->dev, "%s: ucontrol->value.integer.value[0]  = %ld\n",
-			__func__, ucontrol->value.integer.value[0]);
+	dev_dbg(component->dev, "%s: ucontrol->value.enumerated.item[0] = %u\n",
+			__func__, ucontrol->value.enumerated.item[0]);
 
-	ear_pa_gain =  ucontrol->value.integer.value[0] << 2;
+	ear_pa_gain =  ucontrol->value.enumerated.item[0] << 2;
 
 	if (!wcd938x->comp1_enable) {
 		snd_soc_component_update_bits(component,
@@ -2980,7 +2980,7 @@ static int wcd938x_tx_master_ch_get(struct snd_kcontrol *kcontrol,
 	if (slave_ch_idx < 0 || slave_ch_idx >= WCD938X_MAX_SLAVE_CH_TYPES)
 		return -EINVAL;
 
-	ucontrol->value.integer.value[0] = wcd938x_slave_get_master_ch_val(
+	ucontrol->value.enumerated.item[0] = wcd938x_slave_get_master_ch_val(
 			wcd938x->tx_master_ch_map[slave_ch_idx]);
 
 	return 0;
