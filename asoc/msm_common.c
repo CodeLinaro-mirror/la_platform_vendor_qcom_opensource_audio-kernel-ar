@@ -522,12 +522,21 @@ int msm_common_snd_hw_params(struct snd_pcm_substream *substream,
 		mutex_lock(&pdata->lock[index]);
 		if (atomic_read(&pdata->lpass_intf_clk_ref_cnt[index]) == 0) {
 			if ((strnstr(stream_name, "TDM", strlen(stream_name)))) {
-				slots = pdata->tdm_max_slots;
 				rate = params_rate(params);
 
 				ret = get_tdm_clk_id(index);
 				if ( ret < 0)
 					goto done;
+
+				slots = params_channels(params);
+				if (slots <= 0) {
+					pr_err("%s: invalid channel count %d\n",
+						__func__, slots);
+					ret = -EINVAL;
+					goto done;
+				}
+
+				slot_width = get_slot_width(params_format(params));
 
 				if (codec_dai && codec_dai->name &&
 					strnstr(codec_dai->name, "wsa885x",
