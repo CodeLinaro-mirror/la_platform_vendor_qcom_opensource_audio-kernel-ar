@@ -295,11 +295,6 @@ static inline u32 swrm_dp_flow_ctrl_n_repeat_period(struct swr_mstr_ctrl *swrm, 
 				SWRM_DP_FLOW_CTRL_N_REPEAT_PERIOD_OFFSET), n);
 }
 
-static inline u32 swrm_max_register(struct swr_mstr_ctrl *swrm)
-{
-	return (swrm->version >= SWRM_VERSION_2_0) ? SWRM_MAX_REGISTER_V2P0
-						    : SWRM_MAX_REGISTER;
-}
 
 static u8 swrm_get_clk_div(int mclk_freq, int bus_clk_freq)
 {
@@ -3553,7 +3548,7 @@ static ssize_t swr_mstr_ctrl_proc_read(struct file *filep, char __user *buf,
 
 	i = ((int) *ppos + SWRM_BASE);
 
-	for (; i <= swrm_max_register(swrm); i += 4) {
+	for (; i <= REGISTER_ADDRESS(swrm->version_index, SWRM_REGISTER_MAX); i += 4) {
 
 		/* No registers between SWRM_REG_GAP_START to SWRM_REG_GAP_END */
 		if (i > SWRM_REG_GAP_START && i < SWRM_REG_GAP_END)
