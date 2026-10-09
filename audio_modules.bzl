@@ -231,18 +231,30 @@ audio_modules.register(
             ":%b_audio_prm_dlkm",
             ":%b_wcd_core_dlkm",
             ":%b_lpass_cdc_dlkm",
-            ":%b_wcd939x_dlkm",
             ":%b_lpass_cdc_rx_macro_dlkm",
-            ":%b_wsa883x_dlkm",
-            ":%b_wsa884x_dlkm",
             ":%b_snd_event_dlkm",
-            ":%b_wcd9378_dlkm",
-            ":%b_wcd938x_dlkm",
-            ":%b_wcd937x_dlkm",
 	],
     conditional_deps = {
         "CONFIG_SND_SOC_ROULEUR": [
             ":%b_rouleur_dlkm",
+        ],
+        "CONFIG_SND_SOC_WCD9378": [
+            ":%b_wcd9378_dlkm",
+        ],
+        "CONFIG_SND_SOC_WCD937X": [
+            ":%b_wcd937x_dlkm",
+        ],
+        "CONFIG_SND_SOC_WCD938X": [
+            ":%b_wcd938x_dlkm",
+        ],
+        "CONFIG_SND_SOC_WCD939X": [
+            ":%b_wcd939x_dlkm",
+        ],
+        "CONFIG_SND_SOC_WSA883X": [
+            ":%b_wsa883x_dlkm",
+        ],
+        "CONFIG_SND_SOC_WSA884X": [
+            ":%b_wsa884x_dlkm",
         ],
     },
 )
