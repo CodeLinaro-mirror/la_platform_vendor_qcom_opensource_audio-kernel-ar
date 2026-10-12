@@ -2868,7 +2868,11 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 	if (pdata->wcd_usbss_handle)
 		wcd_mbhc_cfg.swap_gnd_mic = msm_usbc_swap_gnd_mic;
 
+#if IS_ENABLED(CONFIG_SND_SOC_DEFERRABLE_CARD)
+	ret = devm_snd_soc_register_deferrable_card(&pdev->dev, card);
+#else
 	ret = devm_snd_soc_register_card(&pdev->dev, card);
+#endif
 	if (ret == -EPROBE_DEFER) {
 		if (codec_reg_done)
 			ret = -EINVAL;
