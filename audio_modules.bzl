@@ -684,3 +684,12 @@ audio_modules.register(
     deps = [":%b_swr_dlkm",
     ],
 )
+# >>>> MAX98090/MAX98091 MODULES <<<<
+audio_modules.register(
+    name = "max98090_dlkm",
+    path = ASOC_CODECS_PATH + "/max98090",
+    config_option = "CONFIG_SND_SOC_MAX98090",
+    srcs = [
+        "max98090.c",
+    ],
+)

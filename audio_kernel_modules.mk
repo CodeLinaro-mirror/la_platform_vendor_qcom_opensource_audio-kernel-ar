@@ -62,7 +62,8 @@ ifeq ($(call is-board-platform-in-list, shikra shikra_tiny), true)
 AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/pm2250_spmi_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/rouleur_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/rouleur_slave_dlkm.ko \
-	$(KERNEL_MODULES_OUT)/qaif_cpu_dlkm.ko
+	$(KERNEL_MODULES_OUT)/qaif_cpu_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/max98090_dlkm.ko
 endif
 ifeq ($(call is-board-platform-in-list,sun canoe alor whale art hamoa shikra shikra_tiny hamoa_la), true)
 AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/lpass_bt_swr_dlkm.ko
@@ -96,5 +97,56 @@ AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/machine_dlkm.ko\
 	$(KERNEL_MODULES_OUT)/stub_dlkm.ko
 endif   #msmnile
 endif
+# Shikra Auto (sa2390): matches _SHIKRA_AUTO_MODULES in build/shikra.bzl
+ifeq ($(call is-board-platform-in-list, sa2390), true)
+AUDIO_KERNEL_MODULES += \
+	$(KERNEL_MODULES_OUT)/q6_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/spf_core_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/audpkt_ion_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/q6_notifier_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/adsp_loader_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/audio_prm_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/q6_pdr_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/gpr_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/audio_pkt_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/pinctrl_lpi_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/swr_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/swr_ctrl_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/snd_event_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/machine_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/wcd_core_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/mbhc_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/swr_dmic_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/wcd9xxx_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/swr_haptics_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/sdca_registers_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/stub_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/hdmi_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/lpass_cdc_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/lpass_cdc_wsa_macro_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/lpass_cdc_wsa2_macro_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/lpass_cdc_va_macro_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/lpass_cdc_rx_macro_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/lpass_cdc_tx_macro_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/wsa883x_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/wsa884x_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/wcd938x_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/wcd938x_slave_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/wcd937x_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/wcd937x_slave_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/wcd939x_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/wcd939x_slave_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/wcd9378_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/wcd9378_slave_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/lpass_bt_swr_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/qmp_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/wsa885x_i2c_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/simple_amp_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/pm2250_spmi_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/rouleur_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/rouleur_slave_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/qaif_cpu_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/max98090_dlkm.ko
+endif   #shikra
 endif
 endif

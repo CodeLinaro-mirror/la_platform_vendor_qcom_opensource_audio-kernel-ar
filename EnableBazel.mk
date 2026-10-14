@@ -39,7 +39,7 @@ LOCAL_MODULE_KO_DIRS += asoc/codecs/wcd9378/wcd9378_slave_dlkm.ko
 LOCAL_MODULE_KO_DIRS += asoc/codecs/hdmi_dlkm.ko
 endif
 
-ifeq ($(call is-board-platform-in-list,sun canoe alor whale art hamoa shikra shikra_tiny hamoa_la),true)
+ifeq ($(call is-board-platform-in-list,sun canoe alor whale art hamoa shikra shikra_tiny sa2390 hamoa_la),true)
 LOCAL_MODULE_DDK_BUILD := true
 
 LOCAL_MODULE_KO_DIRS := dsp/q6_notifier_dlkm.ko
@@ -85,15 +85,23 @@ LOCAL_MODULE_KO_DIRS += asoc/codecs/sdca/simple_amp_dlkm.ko
 endif
 endif
 
-ifeq ($(call is-board-platform-in-list,canoe alor whale art hamoa shikra shikra_tiny hamoa_la),true)
+ifeq ($(call is-board-platform-in-list,canoe alor whale art hamoa shikra shikra_tiny sa2390 hamoa_la),true)
 LOCAL_MODULE_KO_DIRS += asoc/codecs/wsa885x_i2c_dlkm.ko
 endif
 
-ifeq ($(call is-board-platform-in-list, shikra shikra_tiny),true)
+ifeq ($(call is-board-platform-in-list, shikra shikra_tiny sa2390),true)
 LOCAL_MODULE_KO_DIRS += asoc/qaif_cpu_dlkm.ko
 LOCAL_MODULE_KO_DIRS += asoc/codecs/rouleur/pm2250_spmi_dlkm.ko
 LOCAL_MODULE_KO_DIRS += asoc/codecs/rouleur/rouleur_dlkm.ko
 LOCAL_MODULE_KO_DIRS += asoc/codecs/rouleur/rouleur_slave_dlkm.ko
+LOCAL_MODULE_KO_DIRS += asoc/codecs/max98090/max98090_dlkm.ko
+# build/shikra.bzl defines <target>_<variant>_audio_modules_dist (shikra) and
+# <target>_<variant>_auto_audio_modules_dist (sa2390, Shikra Auto); pick one
+ifeq ($(call is-board-platform-in-list, sa2390),true)
+LOCAL_MODULE_DDK_SUBTARGET_REGEX := "auto_audio.*"
+else
+LOCAL_MODULE_DDK_SUBTARGET_REGEX := "audio.*"
+endif
 endif
 
 ifeq ($(call is-board-platform-in-list,canoe art hamoa alor sun hamoa_la),true)

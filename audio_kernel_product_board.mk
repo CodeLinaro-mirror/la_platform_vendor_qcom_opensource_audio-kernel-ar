@@ -41,22 +41,27 @@ PRODUCT_PACKAGES += $(KERNEL_MODULES_OUT)/swr_dmic_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/wcd9378_slave_dlkm.ko
 endif
 endif
-ifeq ($(call is-board-platform-in-list,canoe alor whale art hamoa shikra shikra_tiny hamoa_la), true)
+ifeq ($(call is-board-platform-in-list,canoe alor whale art hamoa shikra shikra_tiny sa2390 hamoa_la), true)
 PRODUCT_PACKAGES += $(KERNEL_MODULES_OUT)/wsa885x_i2c_dlkm.ko
 endif
 
-ifeq ($(call is-board-platform-in-list, shikra shikra_tiny), true)
+ifeq ($(call is-board-platform-in-list, shikra shikra_tiny sa2390), true)
 PRODUCT_PACKAGES += $(KERNEL_MODULES_OUT)/pm2250_spmi_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/rouleur_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/rouleur_slave_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/qaif_cpu_dlkm.ko
 endif
-ifeq ($(call is-board-platform-in-list,sun canoe alor whale art hamoa shikra shikra_tiny hamoa_la), true)
+
+ifeq ($(call is-board-platform-in-list, shikra shikra_tiny sa2390), true)
+PRODUCT_PACKAGES += $(KERNEL_MODULES_OUT)/max98090_dlkm.ko
+endif
+
+ifeq ($(call is-board-platform-in-list,sun canoe alor whale art hamoa shikra shikra_tiny sa2390 hamoa_la), true)
 PRODUCT_PACKAGES += $(KERNEL_MODULES_OUT)/lpass_bt_swr_dlkm.ko
 ifneq ($(TARGET_KERNEL_DDK_TARGET),shikra_tiny)
 PRODUCT_PACKAGES += $(KERNEL_MODULES_OUT)/wcd9378_slave_dlkm.ko
 PRODUCT_PACKAGES += $(KERNEL_MODULES_OUT)/wcd9378_dlkm.ko
-ifneq ($(TARGET_BOARD_PLATFORM),shikra)
+ifneq ($(TARGET_BOARD_PLATFORM),shikra sa2390)
 PRODUCT_PACKAGES += $(KERNEL_MODULES_OUT)/wcd937x_dlkm.ko
 PRODUCT_PACKAGES += $(KERNEL_MODULES_OUT)/wcd937x_slave_dlkm.ko
 endif
