@@ -57,7 +57,7 @@
 #define XTALK_R_CH_NUM 1
 #define GND_EXT_FET_MARGIN_MOHMS 200
 
-#define NUM_ATTEMPTS 5
+#define NUM_ATTEMPTS 20
 #define COMP_MAX_COEFF 25
 #define HPH_MODE_MAX 4
 
@@ -2726,8 +2726,8 @@ static int wcd939x_get_logical_addr(struct swr_device *swr_dev)
 	int num_retry = NUM_ATTEMPTS;
 
 	do {
-		/* retry after 1ms */
-		usleep_range(1000, 1010);
+		/* retry after 4ms */
+		usleep_range(4000, 4010);
 		ret = swr_get_logical_dev_num(swr_dev, swr_dev->addr, &devnum);
 	} while (ret && --num_retry);
 
