@@ -316,14 +316,22 @@ static int sdx_tert_mi2s_startup(struct snd_pcm_substream *substream)
 		goto done;
 	}
 
-	audio_prm_set_rsc_hw_csr_update((LPAIF_OFFSET + 0x2008),  0xffff,
+	audio_prm_set_rsc_hw_csr_update((LPAIF_OFFSET + 0x2010),  0xffff,
 	I2S_SEL << I2S_PCM_SEL_OFFSET);
 	if (pdata->tert_mi2s_mode == 1)
-			ret = audio_prm_set_rsc_hw_csr_update((LPAIF_OFFSET + 0x2004),
+			ret = audio_prm_set_rsc_hw_csr_update((LPAIF_OFFSET + 0x2014),
 			0xffff,TERT_TLMM_CLKS_EN_MASTER);
 	else
-			ret = audio_prm_set_rsc_hw_csr_update((LPAIF_OFFSET + 0x2004),
+			ret = audio_prm_set_rsc_hw_csr_update((LPAIF_OFFSET + 0x2014),
 			0xffff,TERT_TLMM_CLKS_EN_SLAVE);
+
+	if (ret < 0) {
+		dev_err(card->dev,
+		"%s:set hw csr update failed ret: %d\n",
+		__func__, ret);
+		ret = -EINVAL;
+		goto done;
+	}
 
 		/*
 		 * This sets the CONFIG PARAMETER WS_SRC.
