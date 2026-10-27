@@ -7,12 +7,15 @@ targets = [
     "lahaina",
     "sun",
     "vienna",
+    "volcano",
     "x1p42100",
+    "pitti",
 ]
 
 la_variants = [
     # keep sorted
     "consolidate",
+    "gki",
     "perf",
 ]
 
