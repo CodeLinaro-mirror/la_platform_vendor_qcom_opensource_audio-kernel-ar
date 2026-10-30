@@ -1,5 +1,5 @@
 /* Copyright (c) 2019-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2022-2024, Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 and
@@ -336,6 +336,36 @@ static struct gpr_driver qcom_spf_core_driver = {
 	},
 };
 
+static const char * const spf_core_supplier_compat[] = {
+	"qcom,lpi-pinctrl",
+	"qcom,msm-cdc-pinctrl",
+};
+
+static void spf_core_add_supplier_devices(void)
+{
+	struct device_node *child;
+	struct platform_device *pdev;
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(spf_core_supplier_compat); i++) {
+		for_each_available_child_of_node(spf_core_priv->dev->of_node,
+						 child) {
+			if (!of_device_is_compatible(child,
+					spf_core_supplier_compat[i]))
+				continue;
+
+			pdev = of_platform_device_create(child, NULL,
+							 spf_core_priv->dev);
+			if (pdev)
+				dev_dbg(spf_core_priv->dev, "%s: created %pOFn\n",
+					__func__, child);
+			else
+				dev_err(spf_core_priv->dev, "%s: failed to create %pOFn\n",
+					__func__, child);
+		}
+	}
+}
+
 static void spf_core_add_child_devices(struct work_struct *work)
 {
 	int ret;
@@ -349,6 +379,15 @@ static void spf_core_add_child_devices(struct work_struct *work)
 			__func__);
 		return;
 	}
+
+	/* Pin suppliers of the audio devices under spf_core_platform, in dependency
+	 * order: cdc-pinctrl nodes use LPI pins, and lpass-cdc macros and codecs use
+	 * cdc-pinctrl nodes. They are all siblings, so fw_devlink cannot enforce
+	 * this ordering. If consumers are created before their suppliers,
+	 * their probes may fail and be deferred.
+	 * Create the suppliers first, in this order, to avoid that.
+	*/
+	spf_core_add_supplier_devices();
 
 	ret = of_platform_populate(spf_core_priv->dev->of_node,
 			NULL, NULL, spf_core_priv->dev);
