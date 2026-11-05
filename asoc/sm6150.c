@@ -4161,8 +4161,13 @@ static int msm_audrx_tavil_init(struct snd_soc_pcm_runtime *rtd)
 	}
 
 	tavil_codec_info_create_codec_entry(pdata->codec_root, component);
-	tavil_set_port_map(component,
+	ret = tavil_set_port_map(component,
 				ARRAY_SIZE(sm_port_map_tavil_wsa), sm_port_map_tavil_wsa);
+	if (ret) {
+		dev_err(component->dev, "%s: tavil_set_port_map failed %d\n",
+			__func__, ret);
+		goto err;
+	}
 
 	msm_common_dai_link_init(rtd);
 	codec_reg_done = true;
