@@ -60,6 +60,7 @@
 #define NUM_ATTEMPTS 20
 #define COMP_MAX_COEFF 25
 #define HPH_MODE_MAX 4
+#define WCD_TX_MAX 3
 
 #define WCD_USBSS_WRITE true
 #define WCD_USBSS_READ false
@@ -3256,6 +3257,11 @@ static int wcd939x_tx_mode_put(struct snd_kcontrol *kcontrol,
 	if (ret)
 		return ret;
 
+	if (path > WCD_TX_MAX) {
+		dev_err(component->dev, "%s: unsupport path: %d\n", __func__, path);
+		return -EINVAL;
+	}
+
 	mode_val = ucontrol->value.enumerated.item[0];
 	if (mode_val >= ARRAY_SIZE(tx_mode_bit)) {
 		dev_err_ratelimited(component->dev, "%s: invalid mode: %u\n",
@@ -3263,15 +3269,26 @@ static int wcd939x_tx_mode_put(struct snd_kcontrol *kcontrol,
 		return -EINVAL;
 	}
 
-	if (wcd939x->tx_mode[path] == ADC_MODE_HIFI && mode_val != ADC_MODE_INVALID) {
-		dev_dbg(component->dev, "%s: mode: %d\n", __func__,
-			 wcd939x->tx_mode[path]);
-		return 0;
+	if (mode_val != ADC_MODE_INVALID) {
+		if (wcd939x->tx_mode[path] == ADC_MODE_HIFI) {
+			dev_dbg(component->dev, "%s: Hifi mode can't be changed\n", __func__);
+			return 0;
+		}
+
+		if (mode_val == ADC_MODE_HIFI)
+			wcd939x->tx_mode[path] =
+				(wcd939x->tx_mode[path ^ 1] ?
+				 wcd939x->tx_mode[path ^ 1] : mode_val);
+		else
+			wcd939x->tx_mode[path] =
+				((wcd939x->tx_mode[path ^ 1] == ADC_MODE_HIFI) ?
+				 ADC_MODE_HIFI : mode_val);
+	} else {
+		wcd939x->tx_mode[path] = ADC_MODE_INVALID;
 	}
 
-	dev_dbg(component->dev, "%s: mode: %d\n", __func__, mode_val);
-
-	wcd939x->tx_mode[path] = mode_val;
+	dev_dbg(component->dev, "%s: current_mode: %d, mode: %d\n",
+				__func__, wcd939x->tx_mode[path], mode_val);
 
 	return 0;
 }
