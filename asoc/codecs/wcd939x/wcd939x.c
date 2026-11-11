@@ -5462,6 +5462,26 @@ static int wcd939x_probe(struct platform_device *pdev)
 		return -EINVAL;
 	}
 
+	/*
+	 * Check rst_np (wcd939x_rst_gpio) availability BEFORE enabling any
+	 * regulators.  wcd939x_rst_gpio is a child of spf_core_platform and
+	 * is created via of_platform_populate() during spf_core_probe().
+	 * If we probe wcd939x in the brief window right after spf_core_probe()
+	 * completes, the rst_gpio platform_device may not yet be registered.
+	 *
+	 * Deferring here (enable_count still 0) is safe.  Deferring after
+	 * msm_cdc_enable_static_supplies() leaves enable_count=1, causing
+	 * WARN_ON(enable_count) in regulator_put() during devres cleanup
+	 * → ww_mutex contention → deferred_probe thread stalls ~2-3s per retry
+	 * → watchdog bark.
+	 */
+	if (wcd939x->rst_np &&
+	    msm_cdc_pinctrl_get_state(wcd939x->rst_np) < 0) {
+		dev_dbg(dev, "%s: rst_gpio pinctrl not ready, defer probe\n",
+			__func__);
+		return -EPROBE_DEFER;
+	}
+
 	ret = msm_cdc_enable_static_supplies(&pdev->dev, wcd939x->supplies,
 					     pdata->regulator,
 					     pdata->num_supplies);
@@ -5507,15 +5527,39 @@ static int wcd939x_probe(struct platform_device *pdev)
 
 	ret = wcd939x_reset(dev);
 	if (ret == -EPROBE_DEFER) {
-		dev_err(dev, "%s: wcd reset failed!\n", __func__);
-		goto err_lock_init;
+		/*
+		 * rst_np pinctrl is not yet ready.  Static supplies are already
+		 * enabled (enable_count=1); disable them now so that devres
+		 * cleanup calls regulator_put() with enable_count=0 and avoids
+		 * WARN_ON → ww_mutex stall → watchdog.
+		 */
+		dev_dbg(dev, "%s: wcd reset deferred (pinctrl not ready)\n",
+			__func__);
+		goto err_supply_cleanup;
 	}
 
 	wcd939x->wakeup = wcd939x_wakeup;
 
-	return component_master_add_with_match(dev,
+	ret = component_master_add_with_match(dev,
 					&wcd939x_comp_ops, match);
+	if (ret == -EPROBE_DEFER) {
+		/*
+		 * A SWR slave component returned EPROBE_DEFER via
+		 * component_bind_all().  Disable supplies before returning so
+		 * devres cleanup sees enable_count=0.
+		 */
+		goto err_supply_cleanup;
+	}
+	return ret;
 
+err_supply_cleanup:
+	if (msm_cdc_is_ondemand_supply(wcd939x->dev, wcd939x->supplies,
+			pdata->regulator, pdata->num_supplies, "cdc-vdd-px"))
+		msm_cdc_disable_ondemand_supply(wcd939x->dev,
+				wcd939x->supplies, pdata->regulator,
+				pdata->num_supplies, "cdc-vdd-px");
+	msm_cdc_disable_static_supplies(dev, wcd939x->supplies,
+					pdata->regulator, pdata->num_supplies);
 err_lock_init:
 	mutex_destroy(&wcd939x->micb_lock);
 	mutex_destroy(&wcd939x->wakeup_lock);
