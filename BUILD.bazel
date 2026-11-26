@@ -63,7 +63,7 @@ load(":build/shikra.bzl", "define_shikra")
 load(":build/hamoa_la.bzl", "define_hamoa_la")
 
 define_sun()
-define_kalama()
+define_kalama("kalama-le")
 define_pineapple()
 define_blair()
 define_canoe()

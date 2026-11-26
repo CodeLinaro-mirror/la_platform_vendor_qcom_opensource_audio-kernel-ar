@@ -1,10 +1,10 @@
 load(":audio_modules.bzl", "audio_modules")
 load(":module_mgr.bzl", "define_target_modules")
 
-def define_kalama():
+def define_kalama(target = "kalama"):
     define_target_modules(
-        target = "kalama",
-        variants = ["consolidate", "gki"],
+        target = target,
+        variants = ["consolidate", "gki", "debug-defconfig", "defconfig"],
         registry = audio_modules,
         modules = [
             "q6_dlkm",
