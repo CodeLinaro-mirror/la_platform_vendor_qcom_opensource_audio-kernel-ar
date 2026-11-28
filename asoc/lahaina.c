@@ -130,10 +130,10 @@ static bool msm_usbc_swap_gnd_mic(struct snd_soc_component *component, bool acti
 	if (!pdata->fsa_handle)
 		return false;
 
-	return false;
 #if IS_ENABLED(CONFIG_QCOM_FSA4480_I2C)
 	return fsa4480_switch_event(pdata->fsa_handle, FSA_MIC_GND_SWAP);
 #endif
+	return false;
 }
 
 static bool msm_swap_gnd_mic(struct snd_soc_component *component, bool active)
@@ -705,8 +705,8 @@ static struct snd_soc_dai_link msm_mi2s_dai_links[] = {
 		SND_SOC_DAILINK_REG(tert_mi2s_rx),
 	},
 	{
-		.name = LPASS_BE_TERT_MI2S_TX,
-		.stream_name = LPASS_BE_TERT_MI2S_TX,
+		.name = LPASS_BE_TERT_DP_MI2S_TX,
+		.stream_name = LPASS_BE_TERT_DP_MI2S_TX,
 		.capture_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -782,14 +782,36 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 	},
 };
 
+static struct snd_soc_dai_link msm_auxpcm_be_dai_links[] = {
+	/* Primary AUX PCM Backend DAI Links */
+	{
+		.name = LPASS_BE_PRI_AUXPCM_RX,
+		.stream_name = LPASS_BE_PRI_AUXPCM_RX,
+		.playback_only = 1,
+		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
+			SND_SOC_DPCM_TRIGGER_POST},
+		.ops = &msm_common_be_ops,
+		.ignore_pmdown_time = 1,
+		.ignore_suspend = 1,
+		SND_SOC_DAILINK_REG(auxpcm_rx),
+	},
+	{
+		.name = LPASS_BE_PRI_AUXPCM_TX,
+		.stream_name = LPASS_BE_PRI_AUXPCM_TX,
+		.capture_only = 1,
+		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
+			SND_SOC_DPCM_TRIGGER_POST},
+		.ops = &msm_common_be_ops,
+		.ignore_suspend = 1,
+		SND_SOC_DAILINK_REG(auxpcm_tx),
+	},
+};
 
 static struct snd_soc_dai_link msm_lahaina_dai_links[
 			ARRAY_SIZE(msm_common_be_dai_links) +
 			ARRAY_SIZE(msm_tdm_dai_links) +
 			ARRAY_SIZE(msm_mi2s_dai_links) +
-#if 0
 			ARRAY_SIZE(msm_auxpcm_be_dai_links) +
-#endif
 			ARRAY_SIZE(msm_wsa_cdc_dma_be_dai_links) +
 			ARRAY_SIZE(msm_rx_tx_cdc_dma_be_dai_links) +
 			ARRAY_SIZE(msm_va_cdc_dma_be_dai_links) +
@@ -961,6 +983,7 @@ static struct snd_soc_card *populate_snd_card_dailinks(struct device *dev, int w
 	u32 val = 0;
 	u32 rxtx_bolero_codec = 0;
         u32 va_bolero_codec = 0;
+	u32 auxpcm_audio_intf = 0;
 	const struct of_device_id *match;
 
 	match = of_match_node(lahaina_asoc_machine_of_match, dev->of_node);
@@ -1027,6 +1050,26 @@ static struct snd_soc_card *populate_snd_card_dailinks(struct device *dev, int w
 					msm_mi2s_dai_links,
 					sizeof(msm_mi2s_dai_links));
 			total_links += ARRAY_SIZE(msm_mi2s_dai_links);
+		}
+
+		// AUX PCM BE DAI Links
+		rc = of_property_read_u32(dev->of_node,
+				"qcom,auxpcm-audio-intf", &auxpcm_audio_intf);
+		if (rc) {
+			pr_err("%s: No DT match for auxpcm-audio-intf\n",
+				__func__);
+		} else {
+			if (auxpcm_audio_intf) {
+				pr_err("%s: AUXPCM audio intf enabled, populating DAI links\n",
+					__func__);
+				memcpy(msm_lahaina_dai_links + total_links,
+						msm_auxpcm_be_dai_links,
+						sizeof(msm_auxpcm_be_dai_links));
+				total_links += ARRAY_SIZE(msm_auxpcm_be_dai_links);
+			} else {
+				pr_err("%s: AUXPCM audio intf disabled in DT\n",
+					__func__);
+			}
 		}
 
 		// TDM BE DAI Links
@@ -1098,7 +1141,7 @@ static int msm_int_wsa883x_init(struct snd_soc_pcm_runtime* rtd)
                 snd_soc_card_get_drvdata(rtd->card);
 
 	pr_err("%s Entered \n",__func__);
-        if (pdata->wsa_max_devs > 0) {
+        if (pdata->wsa_max_devs > 1) {
 		pr_err("%s wsa-codec.1 ",__func__);
                 component = snd_soc_rtdcom_lookup(rtd, "wsa-codec.1");
                 if (!component) {
@@ -1123,7 +1166,62 @@ static int msm_int_wsa883x_init(struct snd_soc_pcm_runtime* rtd)
                         wsa883x_codec_info_create_codec_entry(pdata->codec_root,
                                         component);
                 }
-        }
+	} else if (pdata->wsa_max_devs == 1) {
+                /*
+                 * A single WSA may be used as either the left or right
+                 * speaker. Find the available component first, then select
+                 * its channel map from the DT sound-name-prefix.
+                 */
+                component = snd_soc_rtdcom_lookup(rtd, "wsa-codec.1");
+                if (!component) {
+                        pr_err("%s: wsa-codec.1 component is NULL, "
+                                "try wsa-codec.2\n", __func__);
+
+                        component = snd_soc_rtdcom_lookup(rtd, "wsa-codec.2");
+                        if (!component) {
+                                pr_err("%s: no WSA883x component found\n",
+                                        __func__);
+                                return -EINVAL;
+                        }
+                }
+
+                if (!component->name_prefix) {
+                        pr_err("%s: component %s has no sound-name-prefix\n",
+                                __func__, component->name);
+                        return -EINVAL;
+                }
+
+                if (!strcmp(component->name_prefix, "SpR")) {
+                        pr_info("%s: component %s prefix SpR, "
+                                "use right channel map\n",
+                                __func__, component->name);
+
+                        wsa883x_set_channel_map(component,
+                                        &spkright_ports[0],
+                                        WSA883X_MAX_SWR_PORTS,
+                                        &ch_mask[0], &ch_rate[0],
+                                        &spkright_port_types[0]);
+                } else if (!strcmp(component->name_prefix, "SpL")) {
+                        pr_info("%s: component %s prefix SpL, "
+                                "use left channel map\n",
+                                __func__, component->name);
+
+                        wsa883x_set_channel_map(component,
+                                        &spkleft_ports[0],
+                                        WSA883X_MAX_SWR_PORTS,
+                                        &ch_mask[0], &ch_rate[0],
+                                        &spkleft_port_types[0]);
+                } else {
+                        pr_err("%s: component %s has unsupported prefix %s\n",
+                                __func__, component->name,
+                                component->name_prefix);
+                        return -EINVAL;
+                }
+
+                wsa883x_codec_info_create_codec_entry(pdata->codec_root,
+                                component);
+         }
+
 
         /* If current platform has more than one WSA */
         if (pdata->wsa_max_devs > 1) {
