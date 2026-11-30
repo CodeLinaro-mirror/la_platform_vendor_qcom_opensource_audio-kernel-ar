@@ -486,6 +486,18 @@ static void of_register_gpr_devices(struct device *dev)
 
 static void gpr_notifier_register(struct work_struct *work)
 {
+	/*
+	 * Wait for audio notifier here, not with -EPROBE_DEFER in gpr_probe():
+	 * a deferred probe makes rpmsg close glink and a late close ack from
+	 * the DSP then unregisters the GPR rpdev. The wait is woken by the
+	 * notifier probe completing; the timeout only keeps gpr_remove()'s
+	 * cancel_work_sync() from blocking for long.
+	 */
+	if (!audio_notifier_wait_probe(1000)) {
+		schedule_work(work);
+		return;
+	}
+
 	if (GPR_DOMAIN_ADSP == gpr_priv->dest_domain_id) {
 		gpr_subsys_notif_register("gpr_adsp",
 				       AUDIO_NOTIFIER_ADSP_DOMAIN,
@@ -506,12 +518,6 @@ static int gpr_probe(struct rpmsg_device *rpdev)
 {
 	struct device *dev = &rpdev->dev;
 	int ret;
-
-	if (!audio_notifier_probe_status()) {
-		pr_err("%s: Audio notify probe not completed, defer audio gpr probe\n",
-			__func__);
-		return -EPROBE_DEFER;
-	}
 
 	gpr_priv = devm_kzalloc(dev, sizeof(*gpr_priv), GFP_KERNEL);
 	if (!gpr_priv)
