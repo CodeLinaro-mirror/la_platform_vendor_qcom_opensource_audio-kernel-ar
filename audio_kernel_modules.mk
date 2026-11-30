@@ -27,20 +27,23 @@ AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/q6_notifier_dlkm.ko\
 	$(KERNEL_MODULES_OUT)/snd_event_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/wcd_core_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/mbhc_dlkm.ko \
-	$(KERNEL_MODULES_OUT)/sdca_registers_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/wcd9xxx_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/stub_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/machine_dlkm.ko
+ifneq ($(TARGET_KERNEL_DDK_TARGET),shikra_tiny)
+AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/sdca_registers_dlkm.ko
+endif
 ifneq ($(call is-board-platform-in-list,bengal holi blair), true)
-AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/swr_dmic_dlkm.ko \
-	$(KERNEL_MODULES_OUT)/swr_haptics_dlkm.ko \
-	$(KERNEL_MODULES_OUT)/hdmi_dlkm.ko \
-	$(KERNEL_MODULES_OUT)/lpass_cdc_wsa2_macro_dlkm.ko \
-	$(KERNEL_MODULES_OUT)/lpass_cdc_wsa_macro_dlkm.ko \
+AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/hdmi_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/lpass_cdc_va_macro_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/lpass_cdc_rx_macro_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/lpass_cdc_dlkm.ko
+ifneq ($(TARGET_KERNEL_DDK_TARGET),shikra_tiny)
+AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/swr_dmic_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/swr_haptics_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/lpass_cdc_wsa2_macro_dlkm.ko \
+	$(KERNEL_MODULES_OUT)/lpass_cdc_wsa_macro_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/lpass_cdc_tx_macro_dlkm.ko \
-	$(KERNEL_MODULES_OUT)/lpass_cdc_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/wsa884x_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/wsa883x_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/wcd938x_dlkm.ko \
@@ -50,20 +53,23 @@ AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/swr_dmic_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/wcd9378_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/wcd9378_slave_dlkm.ko
 endif
-ifeq ($(call is-board-platform-in-list,canoe alor whale art hamoa shikra hamoa_la), true)
+endif
+ifeq ($(call is-board-platform-in-list,canoe alor whale art hamoa shikra shikra_tiny hamoa_la), true)
 AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/wsa885x_i2c_dlkm.ko
 endif
 # add rouler support for shikra
-ifeq ($(call is-board-platform-in-list, shikra), true)
+ifeq ($(call is-board-platform-in-list, shikra shikra_tiny), true)
 AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/pm2250_spmi_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/rouleur_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/rouleur_slave_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/qaif_cpu_dlkm.ko
 endif
-ifeq ($(call is-board-platform-in-list,sun canoe alor whale art hamoa shikra hamoa_la), true)
+ifeq ($(call is-board-platform-in-list,sun canoe alor whale art hamoa shikra shikra_tiny hamoa_la), true)
 AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/lpass_bt_swr_dlkm.ko
+ifneq ($(TARGET_KERNEL_DDK_TARGET),shikra_tiny)
 AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/qmp_dlkm.ko
 AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/simple_amp_dlkm.ko
+endif
 endif
 ifeq ($(call is-board-platform-in-list,bengal holi blair), true)
 AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/bolero_cdc_dlkm.ko \
@@ -78,7 +84,7 @@ ifeq ($(call is-board-platform-in-list, holi blair hamoa hamoa_la), true)
 AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/wcd938x_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/wcd938x_slave_dlkm.ko
 endif
-ifeq ($(call is-board-platform-in-list, parrot canoe art hamoa alor sun shikra hamoa_la), true)
+ifeq ($(call is-board-platform-in-list, parrot canoe art hamoa alor sun hamoa_la), true)
 AUDIO_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/wcd937x_dlkm.ko \
 	$(KERNEL_MODULES_OUT)/wcd937x_slave_dlkm.ko
 endif
