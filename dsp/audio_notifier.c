@@ -10,6 +10,7 @@
 #include <linux/err.h>
 #include <linux/string.h>
 #include <linux/delay.h>
+#include <linux/completion.h>
 #include <linux/platform_device.h>
 #include <linux/of_device.h>
 #include <linux/slab.h>
@@ -27,6 +28,7 @@
 #define UNINIT_SERVICE -1
 
 static bool service_early_down;
+static DECLARE_COMPLETION(audio_notifier_probe_done);
 static struct platform_device *adsp_private;
 
 struct adsp_notify_private {
@@ -645,6 +647,18 @@ exit:
 }
 EXPORT_SYMBOL(audio_notifier_probe_status);
 
+/*
+ * Lets a client sleep until audio notifier probe has completed instead of
+ * polling audio_notifier_probe_status() or failing its own probe with
+ * -EPROBE_DEFER. Returns true once the probe is complete.
+ */
+bool audio_notifier_wait_probe(unsigned int timeout_ms)
+{
+	return wait_for_completion_timeout(&audio_notifier_probe_done,
+					msecs_to_jiffies(timeout_ms)) != 0;
+}
+EXPORT_SYMBOL(audio_notifier_wait_probe);
+
 static int audio_notify_probe(struct platform_device *pdev)
 {
 	int ret = -EINVAL;
@@ -684,6 +698,7 @@ static int audio_notify_probe(struct platform_device *pdev)
 	audio_notifier_late_init();
 
 	priv->notifier_probe_complete = true;
+	complete_all(&audio_notifier_probe_done);
 
 	return 0;
 }

@@ -82,6 +82,7 @@ int audio_notifier_register(char *client_name, int domain,
  */
 int audio_notifier_deregister(char *client_name);
 bool audio_notifier_probe_status(void);
+bool audio_notifier_wait_probe(unsigned int timeout_ms);
 
 #else
 
@@ -99,6 +100,11 @@ static inline int audio_notifier_deregister(char *client_name)
 static inline bool audio_notifier_probe_status(void)
 {
 	return 0;
+}
+
+static inline bool audio_notifier_wait_probe(unsigned int timeout_ms)
+{
+	return true;
 }
 #endif /* CONFIG_MSM_QDSP6_NOTIFIER */
 

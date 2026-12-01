@@ -787,6 +787,13 @@ int tavil_set_port_map(struct snd_soc_component *component,
 
 	priv = snd_soc_component_get_drvdata(component);
 
+	/*
+	 * The swr master is created from tavil_add_child_devices_work, which
+	 * can still be pending when the machine driver calls in here.
+	 */
+	if (!priv || !priv->swr.ctrl_data || !priv->swr.ctrl_data[0].swr_pdev)
+		return -EPROBE_DEFER;
+
 	map = (struct swr_mstr_port_map *)data;
 
 	port_cfg.uc = map->uc;
