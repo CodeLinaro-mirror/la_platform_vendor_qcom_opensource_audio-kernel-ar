@@ -34,7 +34,8 @@ def define_shikra_tiny():
             "pm2250_spmi_dlkm",
             "rouleur_dlkm",
             "rouleur_slave_dlkm",
-            "qaif_cpu_dlkm"
+            "qaif_cpu_dlkm",
+            "max98090_dlkm"
         ],
         config_options = [
             "CONFIG_ARCH_SHIKRA",
