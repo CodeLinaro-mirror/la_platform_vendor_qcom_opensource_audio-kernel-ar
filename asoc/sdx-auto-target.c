@@ -30,6 +30,7 @@
 #include "msm-audio-defs.h"
 #include "msm_common.h"
 #include "sa535m_dailink.h"
+#include <soc/qcom/boot_stats.h>
 
 #define DRV_NAME "sdx-asoc-snd"
 #define __CHIPSET__ "LAHAINA "
@@ -316,14 +317,22 @@ static int sdx_tert_mi2s_startup(struct snd_pcm_substream *substream)
 		goto done;
 	}
 
-	audio_prm_set_rsc_hw_csr_update((LPAIF_OFFSET + 0x2008),  0xffff,
+	audio_prm_set_rsc_hw_csr_update((LPAIF_OFFSET + 0x2010),  0xffff,
 	I2S_SEL << I2S_PCM_SEL_OFFSET);
 	if (pdata->tert_mi2s_mode == 1)
-			ret = audio_prm_set_rsc_hw_csr_update((LPAIF_OFFSET + 0x2004),
+			ret = audio_prm_set_rsc_hw_csr_update((LPAIF_OFFSET + 0x2014),
 			0xffff,TERT_TLMM_CLKS_EN_MASTER);
 	else
-			ret = audio_prm_set_rsc_hw_csr_update((LPAIF_OFFSET + 0x2004),
+			ret = audio_prm_set_rsc_hw_csr_update((LPAIF_OFFSET + 0x2014),
 			0xffff,TERT_TLMM_CLKS_EN_SLAVE);
+
+	if (ret < 0) {
+		dev_err(card->dev,
+		"%s:set hw csr update failed ret: %d\n",
+		__func__, ret);
+		ret = -EINVAL;
+		goto done;
+	}
 
 		/*
 		 * This sets the CONFIG PARAMETER WS_SRC.
@@ -1723,7 +1732,7 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 			__func__, ret);
 
 	is_initial_boot = true;
-	//update_marker("M - DRIVER Audio Ready");
+	update_marker("M - DRIVER Audio Ready");
 
 	return 0;
 err:
